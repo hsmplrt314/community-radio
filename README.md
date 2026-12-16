@@ -6,6 +6,15 @@ Community Radio pairs a Rust station with an optional player in the DarkFi app. 
 
 **Source only · Community project · Independent installation testing in progress**
 
+## Browse the Rust source
+
+- [Station source](darkfi/bin/community-radio/src) · [Entry point](darkfi/bin/community-radio/src/main.rs) · [Broadcasting](darkfi/bin/community-radio/src/broadcast.rs)
+- [Native radio protocol](darkfi/bin/community-radio/src/p2p) · [Track metadata](darkfi/bin/community-radio/src/p2p/metadata.rs)
+- [Player plugin](darkfi/bin/app/src/plugin/radio.rs) · [Station manager](darkfi/bin/app/src/plugin/radio/stations.rs) · [Visualizer](darkfi/bin/app/src/plugin/radio/visualizer.rs)
+- [Radio interface](darkfi/bin/app/src/app/schema/radio.rs) · [Saved stations](darkfi/bin/app/src/app/schema/radio/stations.rs)
+
+The [DarkFi source tree](darkfi) is included at [Codeberg revision 059899c90](https://codeberg.org/shayan13g/darkfi/src/commit/059899c9033df60039772edb7c61c23f9f905eb5). Keep the full directory together for local Cargo dependencies.
+
 ## Listen to DRK RADIO
 
 Join `#drk-radio` in DarkIRC. Send `!listen` for the station’s current addresses or `!now` for the track and artist.
@@ -19,18 +28,14 @@ Join `#drk-radio` in DarkIRC. Send `!listen` for the station’s current address
 
 ## Get the source
 
-This repository points to a specific revision of the full DarkFi fork on Codeberg. The station and app share code through local Cargo paths. Keeping them in the same checkout lets you build either one.
-
-From a Git clone of this guide, run
+Download **Code → Download ZIP** and extract it, or run
 
 ```sh
-git submodule update --init -- darkfi
-git -C darkfi rev-parse HEAD
+git clone https://github.com/hsmplrt314/community-radio.git
+cd community-radio
 ```
 
-Expected revision: [059899c9033df60039772edb7c61c23f9f905eb5](https://codeberg.org/shayan13g/darkfi/commit/059899c9033df60039772edb7c61c23f9f905eb5).
-
-If you downloaded a ZIP, use the [direct checkout instructions](docs/build.md#direct-checkout). GitHub source ZIPs do not include the contents of the DarkFi submodule.
+Follow the [build guide](docs/build.md) from the folder containing this README.
 
 ## Project status
 

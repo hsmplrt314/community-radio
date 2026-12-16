@@ -1,0 +1,22 @@
+[package]
+name = "dam-cli"
+version = "0.4.1"
+description = "CLI-utility to control a Denial-of-service Analysis Multitool daemon."
+authors = ["Dyne.org foundation <foundation@dyne.org>"]
+repository = "https://git.dark.fi/darkrenaissance/darkfi"
+license = "AGPL-3.0-only"
+edition = "2021"
+
+[workspace]
+
+[dependencies]
+# Darkfi
+darkfi = {path = "../../../../", features = ["async-sdk", "rpc"]}
+darkfi-serial = {path = "../../../../src/serial"}
+
+# Misc
+clap = {version = "4.4.11", features = ["derive"]}
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt"] }
+smol = "2.0.2"
+url = "2.5.8"

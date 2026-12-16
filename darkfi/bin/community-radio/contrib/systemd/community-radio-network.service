@@ -1,0 +1,14 @@
+[Unit]
+Description=Community Radio outbound network policy
+After=nftables.service
+Before=community-radio.service
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/nft -c -f /etc/community-radio/network.nft
+ExecStart=/usr/bin/nft -f /etc/community-radio/network.nft
+ExecStop=/usr/bin/nft delete table inet community_radio
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

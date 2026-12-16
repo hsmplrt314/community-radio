@@ -1,0 +1,376 @@
+[package]
+name = "darkfi"
+version = "0.5.0"
+homepage = "https://dark.fi"
+description = "Anonymous. Uncensored. Sovereign."
+authors = ["Dyne.org foundation <foundation@dyne.org>"]
+repository = "https://git.dark.fi/darkrenaissance/darkfi"
+license = "AGPL-3.0-only"
+edition = "2021"
+
+[lib]
+name = "darkfi"
+doctest = false
+bench = false
+
+[workspace]
+members = [
+    "bin/zkas",
+    "bin/darkfid",
+    "bin/explorer",
+    "bin/drk",
+    "bin/fud/fu",
+    "bin/fud/fud",
+    "bin/darkirc",
+    "bin/tau/taud",
+    "bin/vanityaddr",
+    "bin/lilith",
+
+    "src/sdk",
+    "src/sdk/python",
+
+    "src/serial",
+    "src/serial/derive",
+    "src/serial/derive-internal",
+
+    "src/contract/test-harness",
+    "src/contract/money",
+    "src/contract/dao",
+    "src/contract/deployooor",
+
+    "example/dchat/dchatd",
+]
+
+[dependencies]
+# Hard dependencies
+libc = "0.2.186"
+thiserror = "2.0.18"
+tracing = "0.1.44"
+parking_lot = "0.12.5"
+
+# async-runtime
+async-trait = {version = "0.1.89", optional = true}
+async-std = {version = "1.13.2", optional = true}
+futures = {version = "0.3.32", optional = true}
+smol = {version = "2.0.2", optional = true}
+pin-project-lite = {version = "0.2.17", optional = true}
+
+# Networking
+futures-rustls = {version = "0.26.0", default-features = false, features = ["logging", "tls12", "ring"], optional = true}
+
+# Pluggable Transports
+socket2 = {version = "0.6.3", features = ["all"], optional = true}
+arti-client = {version = "0.42.0", default-features = false, features = ["async-std", "compression", "error_detail", "rustls", "onion-service-client", "onion-service-service"], optional = true}
+tor-error = {version = "0.42.0", optional = true}
+tor-rtcompat = {version = "0.42.0", features = ["async-std", "rustls"], optional = true}
+tor-hscrypto = {version = "0.42.0", optional = true}
+tor-hsservice = {version = "0.42.0", optional = true}
+tor-proto = {version = "0.42.0", optional = true}
+tor-cell = {version = "0.42.0", optional = true}
+quinn-smol = {git="https://github.com/parazyd/quinn", branch="main", default-features = false, features = ["rustls-ring", "runtime-smol"], optional = true}
+
+# TLS cert utilities
+ed25519-compact = {version = "2.3.0", optional = true}
+rcgen = {version = "0.14.8", optional = true, features = ["pem"]}
+x509-parser = {version = "0.18.1", features = ["validate", "verify"], optional = true}
+
+# UPnP IGD for NAT traversal
+oxy-upnp-igd = {version = "0.1", optional = true}
+
+# Encoding
+bs58 = {version = "0.5.1", optional = true}
+hex = {version = "0.4.3", optional = true}
+serde = {version = "1.0.228", features = ["derive"], optional = true}
+tinyjson = {version = "2.5.1", optional = true}
+httparse = {version = "1.10.1", optional = true}
+primitive-types = {version = "0.14.0", optional = true}
+semver = {version = "1.0.28", optional = true}
+structopt = {version= "0.3.26", optional = true}
+structopt-toml = {version= "0.5.1", optional = true}
+toml = {version = "0.9.8", optional = true}
+
+# Utilities
+darkfi-serial = {path = "src/serial", optional = true}
+
+lazy_static = {version = "1.5.0", optional = true}
+num-bigint = {version = "0.4.6", optional = true}
+url = {version = "2.5.8", features = ["serde"], optional = true}
+
+# Misc
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt"], optional = true }
+tracing-appender = {version = "0.2.5", optional = true }
+nu-ansi-term = {version = "0.50.3", optional = true}
+
+# Crypto
+rand = {version = "0.8.6", optional = true}
+blake3 = {version = "1.8.5", features = ["rayon"], optional = true}
+crypto_api_chachapoly = {version = "0.5.0", optional = true}
+halo2_proofs = {version = "0.3.2", features = ["circuit-params"], optional = true}
+halo2_gadgets = {version = "0.5.0", features = ["circuit-params"], optional = true}
+sha2 = {version = "0.11.0", optional = true}
+
+# Smart contract runtime
+darkfi-sdk = {path = "src/sdk", optional = true}
+wasmer = {version = "6.1.0", features = ["singlepass"], optional = true}
+wasmer-compiler-singlepass = {version = "6.1.0", optional = true}
+wasmer-middlewares = {version = "6.1.0", optional = true}
+
+# Blockchain store
+kvdb-overlay = {git = "https://git.dark.fi/darkrenaissance/kvdb-overlay", version = "0.1.0", optional = true}
+
+# Miner
+randomx = {git = "https://git.dark.fi/darkrenaissance/RandomX", rev = "0e31d5a", optional = true}
+monero = {version = "0.21.0", optional = true}
+tiny-keccak = { version = "2.0.2", features = ["keccak"], optional = true }
+
+[dev-dependencies]
+clap = {version = "4.4.11", features = ["derive"]}
+halo2_proofs = {version = "0.3.2", features = ["circuit-params", "dev-graph", "sanity-checks"]}
+halo2_gadgets = {version = "0.5.0", features = ["circuit-params", "test-dependencies"]}
+plotters = "0.3.7"
+easy-parallel = "3.3.1"
+prettytable-rs = "0.10.0"
+# Used for benchmarks
+criterion = {version = "0.8.2", features = ["html_reports"]}
+
+# -----BEGIN LIBRARY FEATURES-----
+[features]
+async-daemonize = ["system"]
+
+async-serial = ["darkfi-serial/async"]
+
+async-sdk = [
+    "darkfi-sdk/async",
+
+    "async-serial",
+]
+
+blockchain = [
+    "kvdb-overlay",
+    "monero",
+    "num-bigint",
+    "primitive-types",
+    "sha2",
+    "tiny-keccak",
+
+    "darkfi-serial/num-bigint",
+    "darkfi-serial/kvdb-overlay",
+    "darkfi-sdk/monotree",
+
+    "tx",
+    "util",
+]
+
+validator = [
+    "crypto_api_chachapoly",
+    "hex",
+    "lazy_static",
+    "monero",
+    "randomx",
+    "smol",
+
+    "blockchain",
+    "system",
+    "wasm-runtime",
+]
+
+geode = [
+    "blake3",
+    "bs58",
+    "futures",
+    "smol",
+]
+
+event-graph = [
+    "async-std",
+    "blake3",
+    "kvdb-overlay",
+    "num-bigint",
+    "smol",
+    "tinyjson",
+    "bs58",
+
+    "darkfi-serial",
+    "darkfi-serial/collections",
+    "darkfi-serial/hash",
+    
+    "net",
+]
+
+p2p-nym = []
+
+p2p-tor = [
+    "arti-client",
+    "tor-hsservice",
+    "tor-hscrypto",
+    "tor-error",
+    "tor-rtcompat",
+    "tor-proto",
+    "tor-cell",
+]
+
+upnp-igd = [
+    "oxy-upnp-igd",
+]
+
+net-defaults = [
+    "async-trait",
+    "ed25519-compact",
+    "futures",
+    "futures-rustls",
+    "rcgen",
+    "semver",
+    "serde",
+    "socket2",
+    "structopt",
+    "structopt-toml",
+    "url",
+    "x509-parser",
+
+    "darkfi-serial/url",
+
+    "async-serial",
+    "system",
+    "util",
+
+    "p2p-tor",
+    #"p2p-nym",
+    "p2p-i2p",
+    "p2p-socks5",
+    "p2p-unix",
+    "p2p-quic",
+]
+
+p2p-unix = []
+
+p2p-socks5 = []
+
+p2p-i2p = [
+    "p2p-socks5"
+]
+
+p2p-quic = [
+	"quinn-smol"
+]
+
+net = ["net-defaults"]
+
+rpc = [
+    "async-trait",
+    "httparse",
+
+    "net",
+]
+
+system = [
+    "futures",
+    "pin-project-lite",
+    "rand",
+    "smol",
+]
+
+tx = [
+    "blake3",
+
+    "async-sdk",
+    "async-serial",
+    "zk",
+]
+
+util = [
+    "tinyjson",
+    "tracing-subscriber",
+    "tracing-appender",
+    "nu-ansi-term",
+    "smol",
+
+    "darkfi-serial",
+]
+
+wasm-runtime = [
+    "wasmer",
+    "wasmer-compiler-singlepass",
+    "wasmer-middlewares",
+
+    "darkfi-sdk/wasm",
+
+    "blockchain",
+]
+
+zk = [
+    "halo2_proofs",
+    "halo2_gadgets",
+    "rand",
+
+    "async-sdk",
+    "zkas",
+]
+
+zkas = [
+    "darkfi-serial",
+]
+
+dht = [
+    "async-sdk",
+    "blake3",
+    "bs58",
+    "futures",
+    "num-bigint",
+    "serde",
+    "structopt",
+    "structopt-toml",
+    "smol",
+
+    "darkfi-serial",
+    "net",
+]
+# -----END LIBRARY FEATURES-----
+
+[patch.crates-io]
+halo2_proofs = {git="https://github.com/parazyd/halo2", branch="v050"}
+halo2_gadgets = {git="https://github.com/parazyd/halo2", branch="v050"}
+# Forked "url" crate with added P2P schemas
+url = {git="https://git.dark.fi/darkrenaissance/rust-url", branch="v258"}
+
+[[bench]]
+name = "zk_arith"
+harness = false
+path = "bench/zk_arith.rs"
+[[bench]]
+name = "zk_from_json"
+harness = false
+path = "bench/zk_from_json.rs"
+[[bench]]
+name = "kvdb"
+harness = false
+path = "bench/kvdb.rs"
+
+# Crossbeam SkipMap vs Mutex protected HashMap.
+# Uncomment to enable, and add the following to dev-dependencies:
+#   crossbeam-skiplist = "0.1.3"
+#   rand = "0.8.5"
+#[[bench]]
+#name = "crossbeam"
+#harness = false
+#path = "bench/crossbeam.rs"
+
+# Workspace lints configuration
+[lints]
+workspace = true
+
+# Top-level lints. Enabled optionally on a crate-level in their respective Cargo.toml files.
+[workspace.lints.clippy]
+#arithmetic_side_effects = "warn"
+#eq_op = "warn"
+#float_cmp = "warn"
+# integer_division = "warn"
+#large_futures = "warn"
+#large_stack_arrays = "warn"
+#large_stack_frames = "warn"
+#lossy_float_literal = "warn"
+#manual_slice_size_calculation = "warn"
+#modulo_one = "warn"
+#out_of_bounds_indexing = "warn"
+#overflow_check_conditional = "warn"
+#recursive_format_impl = "warn"
+#unchecked_duration_subtraction = "warn"

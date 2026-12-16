@@ -1,0 +1,61 @@
+[irc]
+server = "127.0.0.1:6667"
+nickname = "melobot"
+username = "community-radio"
+channel = "#music"
+interaction_channels = []
+
+[storage]
+database = "data/radio.sqlite3"
+cache_dir = "cache"
+library_limit = 1000
+cache_capacity_gib = 20
+
+[broadcast]
+bind = "127.0.0.1:8000"
+max_listeners = 100
+max_connections = 128
+# Public station identity advertised to native listeners.
+station_name = "Community Radio"
+
+# Optional native broadcasting.
+# [native]
+# bind = "127.0.0.1:19080"
+# listen_url = "tor://hostname.onion:19080"
+# max_listeners = 8
+# max_connections = 16
+
+[requests]
+queue_capacity = 100
+max_outstanding_per_user = 5
+prefetch_limit = 50
+
+[announcements]
+enabled = false
+channel = "#random"
+interval_seconds = 14400
+message = "Community radio is online. Use !listen to tune in."
+
+[media]
+certificate_bundle = "/etc/ssl/cert.pem"
+allowed_hosts = [
+    "www.youtube.com",
+    "youtube.com",
+    "youtu.be",
+    "soundcloud.com",
+    "www.soundcloud.com",
+    "on.soundcloud.com",
+]
+
+# Optional station-owned audio identification.
+# Omit this section to disable audio idents.
+# Files must be local Ogg recordings with absolute paths.
+#
+# [idents]
+# interval_seconds = 3600
+# files = [
+#     "/path/to/station-media/idents/ident-01.ogg",
+#     "/path/to/station-media/idents/ident-02.ogg",
+#     "/path/to/station-media/idents/ident-03.ogg",
+#     "/path/to/station-media/idents/ident-04.ogg",
+# ]

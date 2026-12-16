@@ -1,0 +1,9 @@
+darkfi-app
+/chatdb
+/target
+src/build_info.rs
+*.apk
+*.otf
+*.ttf
+*.zip
+/assets

@@ -1,31 +1,18 @@
 # Build from source
 
-Commands below start in the folder containing this guide. Use a clean source checkout. The documented reference environment is Linux x86-64 with Rust, Cargo and GNU Make. Follow the DarkFi prerequisites at the pinned revision for native libraries and build tools.
+Start in the distribution root containing README.md and the darkfi directory. A normal clone or extracted GitHub ZIP includes the radio code. The reference environment is Linux x86-64 with Rust, Cargo and GNU Make. Follow the [DarkFi prerequisites](../darkfi/README.md) for native libraries and build tools.
 
-## Direct checkout
-
-If you have already initialized the darkfi submodule, skip this section. For a ZIP download or standalone checkout, run this in a directory without an existing darkfi checkout.
+## Check the source layout
 
 ```sh
-(
-    set -e
-    git clone --branch community-radio --single-branch https://codeberg.org/shayan13g/darkfi.git darkfi
-    git -C darkfi checkout --detach 059899c9033df60039772edb7c61c23f9f905eb5
-)
+ls darkfi/bin/community-radio/src/main.rs darkfi/bin/app/src/plugin/radio.rs
 ```
 
-## Verify the revision
-
-```sh
-git -C darkfi rev-parse HEAD
-git -C darkfi status --short
-```
-
-Check for the exact commit above and a clean worktree. The branch can advance between releases.
+See the [source history](../CHANGELOG.md) for the corresponding Codeberg revision.
 
 ## Android player
 
-The optional plugin adds a player to DarkFi alongside DarkIRC and DRK. No station process is needed to listen. Prepare Podman, wget and the DarkFi Android build image named apk. See [the Android guide at this revision](https://codeberg.org/shayan13g/darkfi/src/commit/059899c9033df60039772edb7c61c23f9f905eb5/bin/community-radio/docs/android.md) for prerequisites and builder-managed signing.
+The optional plugin adds a player to DarkFi alongside DarkIRC and DRK. No station process is needed to listen. Prepare Podman, wget and the DarkFi Android build image named apk. See [the Android guide at this revision](../darkfi/bin/community-radio/docs/android.md) for prerequisites and builder-managed signing.
 
 ```sh
 (

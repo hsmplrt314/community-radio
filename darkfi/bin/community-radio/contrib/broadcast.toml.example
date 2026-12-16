@@ -1,0 +1,13 @@
+# Replace both sample hostnames before enabling this configuration.
+[broadcast]
+bind = "127.0.0.1:8000"
+listen_url = "http://hostname.onion/"
+station_name = "Community Radio"
+max_listeners = 100
+max_connections = 128
+
+[native]
+bind = "127.0.0.1:19080"
+listen_url = "tor://hostname.onion:19080"
+max_listeners = 8
+max_connections = 16

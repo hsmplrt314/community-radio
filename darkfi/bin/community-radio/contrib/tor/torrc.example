@@ -1,0 +1,5 @@
+# New independent station only. Use the Tor data path for your distribution.
+# Keep an existing station's HiddenServiceDir unchanged during upgrades.
+HiddenServiceDir /var/lib/tor/community-radio/
+HiddenServicePort 80 127.0.0.1:8000
+HiddenServicePort 19080 127.0.0.1:19080

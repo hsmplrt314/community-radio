@@ -1,0 +1,41 @@
+[Unit]
+Description=Community Radio station for DarkIRC
+BindsTo=community-radio-network.service
+After=network-online.target community-radio-network.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=community-radio
+Group=community-radio
+WorkingDirectory=/var/lib/community-radio
+Environment=RUST_LOG=info
+ExecStartPre=/usr/bin/test -x /usr/local/bin/community-radio-landlock
+ExecStartPre=/usr/bin/test -r /etc/community-radio/station.toml
+ExecStartPre=+/usr/bin/nft list chain inet community_radio radio_egress
+ExecStart=/usr/local/bin/community-radio /etc/community-radio/station.toml
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=15s
+KillMode=control-group
+WatchdogSec=30s
+NotifyAccess=main
+WatchdogSignal=SIGABRT
+LimitCORE=0
+UMask=0077
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+ReadWritePaths=/var/lib/community-radio
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryMax=4G
+TasksMax=512
+CPUQuota=200%
+LimitNOFILE=1024
+
+[Install]
+WantedBy=multi-user.target

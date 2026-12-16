@@ -1,0 +1,1497 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DRK Radio</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --background: #111315;
+            --surface: #181b20;
+            --panel-surface: rgba(24, 27, 32, 0.65);
+            --border: rgba(166, 227, 161, 0.12);
+            --text: #cdd6f4;
+            --muted: #a6adc8;
+            --accent: #a6e3a1;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            place-items: center;
+            padding: 24px;
+            background:
+                linear-gradient(
+                    rgba(17, 19, 21, 0.65),
+                    rgba(17, 19, 21, 0.65)
+                ),
+                url("/background.webp") center / cover no-repeat fixed,
+                var(--background);
+            color: var(--text);
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        main {
+            width: 100%;
+            max-width: 620px;
+            min-width: 0;
+            padding: clamp(16px, 5vw, 32px);
+            position: relative;
+            background: var(--panel-surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+
+        main::after {
+            content: "";
+            /* Romanes eunt domus — Grufo, CC BY-SA 4.0
+            https://commons.wikimedia.org/wiki/File:Romanes_eunt_domus.svg
+            https://creativecommons.org/licenses/by-sa/4.0/
+            Displayed with CSS rotation and opacity. */
+            background-image: url("/graffiti.svg");
+            position: absolute;
+            left: 28px;
+            bottom: 36px;
+            width: 112px;
+            height: 130px;
+            background-size: contain;
+            background-position: center;
+            background-repeat: no-repeat;
+            transform: rotate(-18deg);
+            opacity: 0.72;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        main::before {
+            content: "";
+            position: absolute;
+            left: 80px;
+            bottom: -28px;
+            width: 150px;
+            height: 190px;
+            background-image: url("/painter.webp");
+            background-size: contain;
+            background-position: bottom center;
+            background-repeat: no-repeat;
+            opacity: 0.95;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        @media (max-width: 540px) {
+            main::before,
+            main::after {
+                display: none;
+            }
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding-bottom: 24px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .radio-icon {
+            width: 32px;
+            height: 32px;
+            color: var(--accent);
+            flex-shrink: 0;
+            transform: rotate(180deg);
+        }
+
+        .darkfi-emblem {
+            width: 32px;
+            height: 32px;
+            margin-left: auto;
+            flex-shrink: 0;
+            color: var(--text);
+            opacity: 0.85;
+        }
+
+        h1 {
+            margin: 0;
+            min-width: 0;
+            overflow-wrap: anywhere;
+            font-size: 21px;
+            font-weight: 750;
+            letter-spacing: 3px;
+        }
+
+        .on-air {
+            margin-left: auto;
+            color: var(--accent);
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            white-space: nowrap;
+        }
+
+        .player {
+            padding: 32px 0;
+            text-align: center;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100px;
+            margin-bottom: 28px;
+        }
+
+        .caption {
+            color: var(--muted);
+            font-size: 11px;
+            letter-spacing: 2px;
+        }
+
+        h2 {
+            margin: 12px 0 6px;
+            font-size: 25px;
+            font-weight: 650;
+            line-height: 1.4;
+        }
+
+        .subtitle {
+            margin: 0;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 18px;
+            margin: 28px 0 20px;
+        }
+
+        button {
+            font: inherit;
+            cursor: pointer;
+        }
+
+        #play {
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+            width: 56px;
+            height: 56px;
+            border: 1px solid var(--accent);
+            border-radius: 50%;
+            background: linear-gradient(
+                180deg,
+                #35433a,
+                #111815
+            );
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.12),
+                inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+            color: var(--accent);
+            font-size: 22px;
+        }
+
+        #play:hover {
+            background: #34483a;
+        }
+
+        #play:active {
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+        }
+
+        #disconnect {
+            padding: 9px 18px;
+            border: 1px solid #45475a;
+            border-radius: 7px;
+            background: transparent;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        #disconnect:hover:not(:disabled) {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        #disconnect:disabled {
+            opacity: 0.35;
+            cursor: default;
+        }
+
+        .volume-icon {
+            width: 21px;
+            height: 21px;
+        }
+
+        input {
+            width: 100px;
+            min-width: 0;
+            accent-color: var(--accent);
+        }
+
+        #volume-value {
+            min-width: 35px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        #status {
+            min-height: 18px;
+            margin: 16px 0;
+            color: var(--muted);
+            font-size: 11px;
+            letter-spacing: 1.5px;
+        }
+
+        nav {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 24px 0;
+            border-top: 1px solid var(--border);
+        }
+
+        a {
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 13px;
+        }
+
+        a:hover {
+            color: var(--accent);
+        }
+
+        details {
+            margin-bottom: 24px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        nav a,
+        details > summary {
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--background);
+            color: var(--muted);
+            transition:
+                border-color 0.15s,
+                color 0.15s;
+        }
+
+        nav a {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        details > summary {
+            width: fit-content;
+            max-width: 100%;
+            margin: 0 auto;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        nav a:hover,
+        details > summary:hover,
+        details[open] > summary {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        nav a:focus-visible,
+        details > summary:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 3px;
+        }
+
+        pre {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            padding: 14px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            overflow-x: auto;
+            background: var(--background);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            color: var(--accent);
+            font-size: 12px;
+        }
+
+        .copy-command {
+            padding: 8px 14px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: transparent;
+            color: var(--accent);
+            font-size: 12px;
+        }
+
+        .copy-command:hover {
+            border-color: var(--accent);
+        }
+
+        #copy-status {
+            color: var(--muted);
+            text-align: center;
+            min-height: 16px;
+        }
+
+        footer {
+            text-align: center;
+            color: var(--muted);
+            font-size: 11px;
+            line-height: 1.8;
+        }
+
+        .track-progress {
+            width: 85%;
+            margin: 24px auto 0;
+        }
+
+        .progress-bar {
+            height: 4px;
+            overflow: hidden;
+            border-radius: 4px;
+            background: #45475a;
+        }
+
+        #progress-fill {
+            width: 0%;
+            height: 100%;
+            border-radius: 4px;
+            background: var(--accent);
+            transition: width 0.8s linear;
+        }
+
+        .progress-times {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 8px;
+            color: var(--muted);
+            font-size: 11px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        #track-title,
+        #track-artist {
+            overflow-wrap: anywhere;
+        }
+
+        .on-air.idle {
+            color: var(--muted);
+        }
+
+        #listener-count {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+            color: var(--muted);
+            font-size: 11px;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        #listener-count svg {
+            flex-shrink: 0;
+        }
+
+        .on-air.offline {
+            color: #f38ba8;
+        }
+
+        #queue-toggle,
+        #queue-close {
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        #queue-toggle:hover,
+        #queue-close:hover {
+            color: var(--accent);
+            border-color: var(--accent);
+        }
+
+        #queue-panel {
+            width: 100%;
+            min-width: 0;
+            max-width: 360px;
+            min-height: 0;
+            max-height: calc(100vh - 48px);
+            padding: clamp(14px, 2vw, 24px);
+            overflow-y: auto;
+            overflow-x: hidden;
+            background: var(--panel-surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+
+        .queue-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .queue-header h2 {
+            margin: 0;
+            font-size: 20px;
+        }
+
+        #queue-close {
+            font-size: 24px;
+        }
+
+        .queue-section-title {
+            color: var(--accent);
+            font-size: 10px;
+            letter-spacing: 2px;
+            margin: 24px 0 12px;
+        }
+
+        .queue-tracks {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .queue-tracks li {
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+            overflow-wrap: anywhere;
+        }
+
+        #library-browser {
+            margin-top: 24px;
+            border-top: 1px solid var(--border);
+            padding-top: 18px;
+        }
+
+        #library-browser summary {
+            color: var(--accent);
+            text-align: left;
+            font-size: 11px;
+            letter-spacing: 1px;
+        }
+
+        #library-search {
+            width: 100%;
+            min-width: 0;
+            margin: 16px 0 8px;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--background);
+            color: inherit;
+            font: inherit;
+        }
+
+        #library-more {
+            width: 100%;
+            margin-top: 14px;
+        }
+
+        .queue-empty {
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .queue-track-title {
+            display: block;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .queue-track-meta,
+        .queue-note,
+        #queue-empty {
+            color: var(--muted);
+            font-size: 11px;
+            line-height: 1.6;
+        }
+
+        .queue-track-meta {
+            display: block;
+            margin-top: 5px;
+        }
+
+        .queue-note {
+            margin-top: 24px;
+        }
+
+        body.queue-open {
+            grid-template-columns:
+                minmax(0, 620px)
+                minmax(0, 360px);
+            justify-content: center;
+            align-items: stretch;
+            align-content: center;
+            gap: clamp(10px, 2vw, 20px);
+        }
+
+        h1,
+        .caption,
+        .on-air,
+        #listener-count,
+        #volume-value,
+        #status,
+        .progress-times,
+        .queue-section-title,
+        .queue-track-meta,
+        #library-status {
+            font-family: monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .progress-times {
+            color: var(--accent);
+        }
+
+        .queue-track-meta {
+            color: #9bb8a5;
+        }
+
+        #disconnect,
+        #queue-toggle,
+        #queue-close,
+        nav a,
+        details > summary,
+        .copy-command {
+            border-radius: 4px;
+            background: linear-gradient(
+                180deg,
+                rgba(40, 52, 46, 0.65),
+                rgba(17, 19, 21, 0.85)
+            );
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        @media (max-width: 720px) {
+            body.queue-open {
+                grid-template-columns: minmax(0, 1fr);
+                align-items: start;
+            }
+
+            #queue-panel {
+                max-width: 620px;
+                max-height: 60vh;
+            }
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 12px;
+            }
+
+            main {
+                padding: 18px;
+            }
+
+            header {
+                gap: 10px;
+            }
+
+            h1 {
+                font-size: 17px;
+                letter-spacing: 2px;
+            }
+
+            h2 {
+                font-size: 20px;
+            }
+
+            .controls {
+                gap: 12px;
+            }
+
+            .on-air {
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+
+            input {
+                width: 80px;
+            }
+
+            canvas {
+                height: 80px;
+            }
+
+            .track-progress {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <header>
+            <svg class="radio-icon" viewBox="0 0 32 32"
+                fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" aria-hidden="true">
+                <circle cx="16" cy="11" r="2" fill="currentColor"/>
+                <path d="M11 6a7 7 0 0 0 0 10"/>
+                <path d="M21 6a7 7 0 0 1 0 10"/>
+                <path d="M7 2a13 13 0 0 0 0 18"/>
+                <path d="M25 2a13 13 0 0 1 0 18"/>
+                <path d="M16 14L9 30M16 14l7 16M12 24h8"/>
+            </svg>
+
+            <h1>DRK RADIO</h1>
+
+            <svg class="darkfi-emblem"
+                 viewBox="0 0 100 90"
+                 aria-hidden="true">
+                <path fill="currentColor"
+                      fill-rule="evenodd"
+                      d="M0 0H100L50 87Z
+                         M28 30Q50 -1 72 30
+                         Q50 61 28 30Z"/>
+                <path fill="currentColor"
+                      fill-rule="evenodd"
+                      d="M61 30
+                         A11 11 0 1 0 39 30
+                         A11 11 0 1 0 61 30Z
+                         M55 30
+                         A5 5 0 1 0 45 30
+                         A5 5 0 1 0 55 30Z"/>
+            </svg>
+
+            <span id="broadcast-state" class="on-air idle">
+                &#9679; CONNECTING
+            </span>
+            <span id="listener-count"
+                  title="Active audio connections"
+                  aria-label="Active audio connections">
+                <svg width="14" height="14" viewBox="0 0 24 24"
+                    fill="none" stroke="currentColor"
+                    stroke-width="1.8" stroke-linecap="round"
+                    stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 14v-3a9 9 0 0 1 18 0v3"/>
+                    <rect x="3" y="12" width="4" height="8" rx="2"/>
+                    <rect x="17" y="12" width="4" height="8" rx="2"/>
+                </svg>
+                <span id="listener-value">—</span>
+            </span>
+            <button
+                id="queue-toggle"
+                type="button"
+                aria-label="Open upcoming tracks"
+                aria-controls="queue-panel"
+                aria-expanded="false"
+            >
+                <svg width="22" height="22" viewBox="0 0 24 24"
+                    fill="none" stroke="currentColor"
+                    stroke-width="1.6" aria-hidden="true">
+                    <path d="M4 6h16M4 12h16M4 18h16"/>
+                </svg>
+            </button>
+        </header>
+
+        <section class="player">
+            <canvas id="visualizer" width="550" height="100"></canvas>
+
+            <p id="track-caption" class="caption">COMMUNITY RADIO</p>
+
+            <h2 id="track-title">DarkFi Radio</h2>
+
+            <p id="track-artist" class="subtitle">
+                Independent community broadcast
+            </p>
+
+            <div id="track-progress" class="track-progress" hidden>
+                <div class="progress-bar">
+                    <div id="progress-fill"></div>
+                </div>
+
+                <div class="progress-times">
+                    <span id="elapsed">00:00</span>
+                    <span id="duration">00:00</span>
+                </div>
+            </div>
+
+            <audio id="radio" preload="none"></audio>
+
+            <div class="controls">
+                <button id="play" aria-label="Play radio">&#9654;</button>
+
+                <svg class="volume-icon" viewBox="0 0 24 24"
+                    fill="none" stroke="currentColor" stroke-width="1.5"
+                    stroke-linecap="round" stroke-linejoin="round"
+                    aria-hidden="true">
+                    <path d="M11 5L6 9H3v6h3l5 4z"/>
+                    <path d="M15 9a4 4 0 0 1 0 6"/>
+                    <path d="M18 6a8 8 0 0 1 0 12"/>
+                </svg>
+
+                <input id="volume" type="range"
+                    min="0" max="1" step="0.01" value="0.7"
+                    aria-label="Volume">
+
+                <span id="volume-value">70%</span>
+            </div>
+
+            <button id="disconnect" disabled>Disconnect</button>
+
+            <p id="status" role="status">DISCONNECTED</p>
+
+            <p class="caption">OGG VORBIS / 48 KHZ / STEREO</p>
+        </section>
+
+        <nav>
+            <a href="/radio.ogg">&#8599; Stream URL</a>
+            <a href="/radio.m3u">&#9776; M3U playlist</a>
+        </nav>
+
+        <details>
+            <summary>Listen from terminal</summary>
+            <pre id="terminal-command"></pre>
+            <button class="copy-command" id="copy-mpv">Copy MPV command</button>
+
+            <pre id="ffplay-command"></pre>
+            <button class="copy-command" id="copy-ffplay">Copy FFplay command</button>
+
+            <p id="copy-status" role="status"></p>
+        </details>
+
+        <footer>
+            Community-operated radio<br>
+            No accounts. No tracking.
+        </footer>
+    </main>
+
+    <aside id="queue-panel" aria-label="Upcoming tracks" hidden>
+        <div class="queue-header">
+            <h2>Up next</h2>
+
+            <button id="queue-close" type="button"
+                    aria-label="Close upcoming tracks">
+                &#215;
+            </button>
+        </div>
+
+        <p class="queue-section-title">COMMUNITY REQUESTS</p>
+
+        <ol id="queue-list" class="queue-tracks"></ol>
+
+        <p id="queue-empty" class="queue-empty">
+            No pending community requests
+        </p>
+
+        <p class="queue-section-title">AUTO DJ — UPCOMING</p>
+
+        <ol id="autodj-list" class="queue-tracks"></ol>
+
+        <p id="autodj-empty" class="queue-empty">
+            No upcoming library tracks
+        </p>
+
+        <p class="queue-note">
+            Community requests take priority over Auto DJ.
+            Use !vote followed by a track ID in DarkIRC
+            to prioritize a library recording.
+        </p>
+
+        <details id="library-browser">
+            <summary>RECORDING LIBRARY</summary>
+
+            <input id="library-search"
+                   type="search"
+                   maxlength="64"
+                   placeholder="Search title or artist"
+                   aria-label="Search recording library">
+
+            <p id="library-status" class="queue-empty"
+               role="status"></p>
+
+            <ol id="library-list" class="queue-tracks"></ol>
+
+            <button id="library-more"
+                    class="copy-command"
+                    type="button"
+                    hidden>
+                Load more recordings
+            </button>
+        </details>
+    </aside>
+
+    <script>
+        const queuePanel = document.getElementById("queue-panel");
+        const queueToggle = document.getElementById("queue-toggle");
+        const queueClose = document.getElementById("queue-close");
+
+        function setQueueOpen(open) {
+            queuePanel.hidden = !open;
+
+            document.body.classList.toggle("queue-open", open);
+
+            queueToggle.setAttribute("aria-expanded", String(open));
+
+            if (open) {
+                queueClose.focus();
+            } else {
+                queueToggle.focus();
+            }
+        }
+
+        queueToggle.addEventListener("click", () => {
+            setQueueOpen(queuePanel.hidden);
+        });
+
+        queueClose.addEventListener("click", () => {
+            setQueueOpen(false);
+        });
+
+        document.addEventListener("keydown", event => {
+            if (event.key === "Escape" && !queuePanel.hidden) {
+                setQueueOpen(false);
+            }
+        });
+    </script>
+
+    <script>
+        const radio = document.getElementById("radio");
+        const play = document.getElementById("play");
+        const disconnect = document.getElementById("disconnect");
+        const volume = document.getElementById("volume");
+        const volumeValue = document.getElementById("volume-value");
+        const status = document.getElementById("status");
+        const canvas = document.getElementById("visualizer");
+        const graphics = canvas.getContext("2d");
+        const broadcastState =
+            document.getElementById("broadcast-state");
+
+        const listenerValue =
+            document.getElementById("listener-value");
+
+        const trackCaption =
+            document.getElementById("track-caption");
+
+        const trackTitle =
+            document.getElementById("track-title");
+
+        const trackArtist =
+            document.getElementById("track-artist");
+
+        const trackProgress =
+            document.getElementById("track-progress");
+
+        const progressFill =
+            document.getElementById("progress-fill");
+
+        const elapsed =
+            document.getElementById("elapsed");
+
+        const duration =
+            document.getElementById("duration");
+
+        function formatTime(seconds) {
+            const total = Math.max(0, Math.floor(seconds));
+            const minutes = Math.floor(total / 60);
+            const remainder = total % 60;
+
+            return `${String(minutes).padStart(2, "0")}:` +
+                `${String(remainder).padStart(2, "0")}`;
+        }
+        let metadataFailures = 0;
+
+        function renderTracks(list, tracks, append = false) {
+            const fragment = document.createDocumentFragment();
+
+            tracks.forEach((track, index) => {
+                const item = document.createElement("li");
+
+                const title = document.createElement("span");
+                title.className = "queue-track-title";
+
+                const position = append
+                    ? list.children.length + index + 1
+                    : index + 1;
+
+                title.textContent =
+                    `${position}. ${track.title || "Awaiting metadata"}`;
+
+                const meta = document.createElement("span");
+                meta.className = "queue-track-meta";
+
+                const parts = [];
+
+                if (track.artist) {
+                    parts.push(track.artist);
+                }
+
+                if (track.duration > 0) {
+                    parts.push(formatTime(track.duration));
+                }
+
+                if (Number.isSafeInteger(track.votes)) {
+                    parts.push(`#${track.id}`);
+                    parts.push(`${track.votes} votes`);
+                }
+
+                if (track.status && track.status !== "cached") {
+                    parts.push(track.status);
+                }
+
+                meta.textContent = parts.join(" · ");
+
+                item.append(title, meta);
+                fragment.appendChild(item);
+            });
+
+            if (append) {
+                list.appendChild(fragment);
+            } else {
+                list.replaceChildren(fragment);
+            }
+        }
+
+        function updateQueue(data) {
+            const community = Array.isArray(data.community_queue)
+                ? data.community_queue
+                : [];
+
+            const automatic = Array.isArray(data.autodj_queue)
+                ? data.autodj_queue
+                : [];
+
+            renderTracks(
+                document.getElementById("queue-list"),
+                community
+            );
+
+            renderTracks(
+                document.getElementById("autodj-list"),
+                automatic
+            );
+
+            document.getElementById("queue-empty").hidden =
+                community.length > 0;
+
+            document.getElementById("autodj-empty").hidden =
+                automatic.length > 0;
+        }
+
+        const libraryBrowser =
+            document.getElementById("library-browser");
+
+        const librarySearch =
+            document.getElementById("library-search");
+
+        const libraryList =
+            document.getElementById("library-list");
+
+        const libraryStatus =
+            document.getElementById("library-status");
+
+        const libraryMore =
+            document.getElementById("library-more");
+
+        let libraryOffset = 0;
+        let libraryGeneration = 0;
+        let libraryTimer;
+        let libraryLoading = false;
+
+        async function loadLibrary(reset = false) {
+            if (reset) {
+                libraryGeneration++;
+                libraryOffset = 0;
+                libraryList.replaceChildren();
+                libraryLoading = false;
+            }
+
+            if (libraryLoading) {
+                return;
+            }
+
+            const generation = libraryGeneration;
+
+            libraryLoading = true;
+            libraryMore.disabled = true;
+            libraryStatus.textContent = "Loading recordings...";
+
+            const query = new URLSearchParams({
+                offset: String(libraryOffset),
+                q: librarySearch.value.trim()
+            });
+
+            try {
+                const response = await fetch(
+                    `/library.json?${query}`,
+                    { cache: "no-store" }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Library unavailable");
+                }
+
+                const data = await response.json();
+
+                if (generation !== libraryGeneration) {
+                    return;
+                }
+
+                const tracks = Array.isArray(data.tracks)
+                    ? data.tracks
+                    : [];
+
+                renderTracks(libraryList, tracks, true);
+
+                libraryOffset += tracks.length;
+
+                libraryStatus.textContent =
+                    `${libraryOffset} of ${data.total} recordings`;
+
+                libraryMore.hidden = !data.has_more;
+
+            } catch {
+                if (generation === libraryGeneration) {
+                    libraryStatus.textContent =
+                        "Unable to load recording library";
+
+                    libraryMore.textContent = "Retry";
+                    libraryMore.hidden = false;
+                }
+            } finally {
+                if (generation === libraryGeneration) {
+                    libraryLoading = false;
+                    libraryMore.disabled = false;
+                }
+            }
+        }
+
+        libraryBrowser.addEventListener("toggle", () => {
+            if (libraryBrowser.open) {
+                libraryMore.textContent = "Load more recordings";
+                loadLibrary(true);
+            }
+        });
+
+        librarySearch.addEventListener("input", () => {
+            clearTimeout(libraryTimer);
+
+            libraryGeneration++;
+            libraryLoading = false;
+            libraryMore.hidden = true;
+
+            libraryTimer = setTimeout(() => {
+                libraryMore.textContent = "Load more recordings";
+                loadLibrary(true);
+            }, 350);
+        });
+
+        libraryMore.addEventListener("click", () => {
+            libraryMore.textContent = "Load more recordings";
+            loadLibrary();
+        });
+
+        async function updateMetadata() {
+            try {
+                const response = await fetch("/status.json", {
+                    cache: "no-store",
+                    signal: AbortSignal.timeout(15000)
+                });
+
+                if (!response.ok) {
+                    throw new Error("Status unavailable");
+                }
+
+                const data = await response.json();
+                metadataFailures = 0;
+
+                listenerValue.textContent =
+                    Number.isSafeInteger(data.listeners) &&
+                    data.listeners >= 0
+                        ? String(data.listeners)
+                        : "—";
+
+                updateQueue(data);
+
+                broadcastState.classList.remove("offline");
+
+                if (data.on_air && data.state === "playing") {
+                    broadcastState.textContent = "\u25CF ON AIR";
+                    broadcastState.classList.remove("idle");
+
+                    trackCaption.textContent = data.mode === "autodj"
+                        ? "AUTO DJ"
+                        : "COMMUNITY REQUEST";
+                    trackTitle.textContent = data.title;
+                    trackArtist.textContent = data.artist || "";
+
+                    trackProgress.hidden = false;
+
+                    elapsed.textContent = formatTime(data.elapsed);
+                    duration.textContent = formatTime(data.duration);
+
+                    const percent = data.duration > 0
+                        ? data.elapsed / data.duration * 100
+                        : 0;
+
+                    progressFill.style.width =
+                        `${Math.min(100, Math.max(0, percent))}%`;
+                } else {
+                    broadcastState.textContent = "\u25CF STANDBY";
+                    broadcastState.classList.add("idle");
+
+                    trackCaption.textContent = "COMMUNITY RADIO";
+                    trackTitle.textContent = "Waiting for requests";
+                    trackArtist.textContent =
+                        "Request music through DarkIRC";
+
+                    trackProgress.hidden = true;
+                    progressFill.style.width = "0%";
+                }
+            } catch {
+                listenerValue.textContent = "—";
+                metadataFailures++;
+
+                broadcastState.textContent = metadataFailures >= 3
+                    ? "\u25CF STATUS UNAVAILABLE"
+                    : "\u25CF RECONNECTING";
+
+                broadcastState.classList.add("idle");
+
+                if (metadataFailures >= 3) {
+                    broadcastState.classList.add("offline");
+                }
+            } finally {
+                setTimeout(updateMetadata, 3000);
+            }
+        }
+
+        updateMetadata();
+
+        const streamUrl = new URL("/radio.ogg", location.origin).href;
+        const onion = location.hostname.endsWith(".onion");
+
+        const proxy = onion
+            ? "http_proxy=socks5h://127.0.0.1:9050 "
+            : "";
+
+        const transport = onion ? "torsocks " : "";
+
+        const mpvCommand =
+            `${proxy}mpv --no-video --no-ytdl ` +
+            `--cache=yes --cache-secs=20 ` +
+            `--demuxer-readahead-secs=20 ` +
+            `--cache-pause=yes --cache-pause-initial=yes ` +
+            `--cache-pause-wait=10 '${streamUrl}'`;
+
+        const ffplayCommand =
+            `${transport}ffplay -nodisp '${streamUrl}'`;
+
+        document.getElementById("terminal-command").textContent =
+            mpvCommand;
+
+        document.getElementById("ffplay-command").textContent =
+            ffplayCommand;
+
+        async function copyCommand(command) {
+            const feedback = document.getElementById("copy-status");
+
+            try {
+                if (!navigator.clipboard) {
+                    throw new Error("Clipboard unavailable");
+                }
+
+                await navigator.clipboard.writeText(command);
+                feedback.textContent = "Command copied";
+            } catch {
+                const field = document.createElement("textarea");
+                field.value = command;
+                document.body.appendChild(field);
+                field.select();
+
+                try {
+                    feedback.textContent = document.execCommand("copy")
+                        ? "Command copied"
+                        : "Select and copy the command manually";
+                } catch {
+                    feedback.textContent =
+                        "Select and copy the command manually";
+                } finally {
+                    field.remove();
+                }
+            }
+        }
+
+        document.getElementById("copy-mpv")
+            .addEventListener("click", () => copyCommand(mpvCommand));
+
+        document.getElementById("copy-ffplay")
+            .addEventListener("click", () => copyCommand(ffplayCommand));
+
+        let context;
+        let analyser;
+        let frequencies;
+        let connected = false;
+        let generation = 0;
+        let wantsPlayback = false;
+        let reconnectTimer = null;
+        let reconnectDelay = 1000;
+
+        let lastProgress = performance.now();
+        let lastAudioTime = 0;
+
+        setInterval(() => {
+            if (!wantsPlayback || !connected) {
+                return;
+            }
+
+            if (radio.currentTime !== lastAudioTime) {
+                lastAudioTime = radio.currentTime;
+                lastProgress = performance.now();
+            }
+
+            if (performance.now() - lastProgress > 30000) {
+                scheduleReconnect();
+            }
+        }, 2000);
+
+        radio.volume = Number(volume.value);
+
+        function initializeAudio() {
+            if (context) {
+                return;
+            }
+
+            context = new AudioContext();
+            analyser = context.createAnalyser();
+            analyser.fftSize = 256;
+            analyser.smoothingTimeConstant = 0.8;
+
+            const source = context.createMediaElementSource(radio);
+
+            source.connect(analyser);
+            analyser.connect(context.destination);
+
+            frequencies = new Uint8Array(analyser.frequencyBinCount);
+        }
+
+        function updateControls() {
+            const playing = wantsPlayback;
+
+            play.textContent = playing ? "\u275A\u275A" : "\u25B6";
+
+            play.setAttribute(
+                "aria-label",
+                playing ? "Pause radio" : "Play radio"
+            );
+
+            disconnect.disabled = !wantsPlayback;
+        }
+
+        function disconnectRadio(message = "DISCONNECTED") {
+            wantsPlayback = false;
+
+            clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+            reconnectDelay = 1000;
+            generation++;
+            connected = false;
+
+            radio.pause();
+            radio.removeAttribute("src");
+            radio.load();
+
+            status.textContent = message;
+
+            updateControls();
+        }
+
+        function scheduleReconnect() {
+            if (!wantsPlayback || reconnectTimer !== null) {
+                return;
+            }
+
+            generation++;
+
+            connected = false;
+
+            radio.pause();
+            radio.removeAttribute("src");
+            radio.load();
+
+            status.textContent = "RECONNECTING";
+
+            updateControls();
+
+            reconnectTimer = setTimeout(() => {
+                reconnectTimer = null;
+
+                if (wantsPlayback) {
+                    connectRadio();
+                }
+            }, reconnectDelay);
+
+            reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+        }
+
+        async function connectRadio() {
+            const attempt = ++generation;
+
+            lastProgress = performance.now();
+            lastAudioTime = 0;
+
+            connected = true;
+            status.textContent = "CONNECTING";
+
+            updateControls();
+
+            try {
+                initializeAudio();
+                await context.resume();
+
+                if (attempt !== generation || !wantsPlayback) {
+                    return;
+                }
+
+                radio.src = streamUrl;
+
+                await radio.play();
+
+                if (attempt === generation) {
+                    updateControls();
+                }
+            } catch (error) {
+                if (attempt !== generation) {
+                    return;
+                }
+
+                if (error.name === "NotAllowedError") {
+                    disconnectRadio("PRESS PLAY TO LISTEN");
+                    return;
+                }
+
+                scheduleReconnect();
+            }
+        }
+
+        play.addEventListener("click", () => {
+            if (wantsPlayback) {
+                disconnectRadio("PAUSED");
+                return;
+            }
+
+            wantsPlayback = true;
+            reconnectDelay = 1000;
+
+            connectRadio();
+        });
+
+        disconnect.addEventListener("click", () => {
+            disconnectRadio();
+        });
+
+        volume.addEventListener("input", () => {
+            radio.volume = Number(volume.value);
+
+            volumeValue.textContent =
+                `${Math.round(radio.volume * 100)}%`;
+        });
+
+        radio.addEventListener("playing", () => {
+            if (connected) {
+                reconnectDelay = 1000;
+                status.textContent = "LISTENING";
+                updateControls();
+            }
+        });
+
+        radio.addEventListener("waiting", () => {
+            if (connected && !radio.paused) {
+                status.textContent = "BUFFERING";
+            }
+        });
+
+        radio.addEventListener("ended", () => {
+            scheduleReconnect();
+        });
+
+        radio.addEventListener("error", () => {
+            if (connected && wantsPlayback) {
+                scheduleReconnect();
+            }
+        });
+
+        function draw() {
+            requestAnimationFrame(draw);
+
+            graphics.clearRect(0, 0, canvas.width, canvas.height);
+
+            const active = analyser && connected && !radio.paused;
+
+            if (active) {
+                analyser.getByteFrequencyData(frequencies);
+            }
+
+            const bars = 65;
+            const width = canvas.width / bars;
+
+            graphics.fillStyle = "#a6e3a1";
+
+            for (let i = 0; i < bars; i++) {
+                const value = active ? frequencies[i] / 255 : 0;
+                const height = Math.max(3, value * 95);
+
+                graphics.globalAlpha = 0.35 + value * 0.65;
+
+                const segmentHeight = 4;
+                const segmentGap = 2;
+                const segmentStep = segmentHeight + segmentGap;
+
+                const segments = Math.max(
+                    1,
+                    Math.round(height / segmentStep)
+                );
+
+                const totalHeight =
+                    segments * segmentStep - segmentGap;
+
+                const startY =
+                    (canvas.height - totalHeight) / 2;
+
+                for (let j = 0; j < segments; j++) {
+                    graphics.fillRect(
+                        i * width,
+                        startY + j * segmentStep,
+                        width - 3,
+                        segmentHeight
+                    );
+                }
+            }
+        }
+
+        draw();
+    </script>
+</body>
+</html>

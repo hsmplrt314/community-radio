@@ -1,0 +1,63 @@
+[package]
+name = "community-radio"
+description = "Community-operated radio service for DarkIRC"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+
+[workspace]
+
+[features]
+default = ["station"]
+
+station = [
+    "dep:serde",
+    "dep:serde_json",
+    "dep:toml",
+    "dep:rusqlite",
+    "dep:fastrand",
+    "dep:tracing-subscriber",
+]
+
+p2p = [
+    "dep:darkfi",
+    "dep:darkfi-serial",
+    "dep:async-trait",
+]
+
+p2p-tor = [
+    "p2p",
+    "darkfi/p2p-tor",
+    "dep:sha3",
+    "dep:data-encoding",
+]
+
+[dependencies]
+smol = "2.0.2"
+thiserror = "2.0.18"
+tracing = "0.1.44"
+url = "2.5.8"
+
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt"], optional = true }
+serde = { version = "1.0.228", features = ["derive"], optional = true }
+toml = { version = "0.9.8", optional = true }
+rusqlite = { version = "0.37.0", optional = true }
+serde_json = { version = "1.0", optional = true }
+fastrand = { version = "2.5.0", optional = true }
+
+# Native DarkFi networking
+darkfi = { path = "../..", features = ["net"], optional = true }
+darkfi-serial = { path = "../../src/serial", features = ["async"], optional = true }
+async-trait = { version = "0.1.89", optional = true }
+sha3 = { version = "0.10.9", optional = true }
+data-encoding = { version = "2", optional = true }
+
+[[bin]]
+name = "community-radio"
+path = "src/main.rs"
+required-features = ["station"]
+
+[[bin]]
+name = "community-radio-admin"
+path = "src/bin/community-radio-admin.rs"
+required-features = ["station"]

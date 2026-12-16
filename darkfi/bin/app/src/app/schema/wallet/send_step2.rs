@@ -1,0 +1,369 @@
+/* This file is part of DarkFi (https://dark.fi)
+ *
+ * Copyright (C) 2020-2026 Dyne.org foundation
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+use std::sync::Arc;
+
+use crate::{
+    app::{
+        node::{
+            create_button, create_layer, create_singleline_edit, create_text, create_vector_art,
+        },
+        App,
+    },
+    expr,
+    gfx::gfxtag,
+    mesh::COLOR_CYAN,
+    prop::{PropertyAtomicGuard, PropertyBool, PropertyFloat32, Role},
+    scene::{SceneNodePtr, Slot},
+    shape,
+    theme::wire_color,
+    ui::{BaseEdit, BaseEditType, Button, Layer, Text, VectorArt, VectorShape},
+    util::{clipboard, i18n::I18nBabelFish},
+};
+
+use super::{data::*, util::*};
+
+pub async fn make(
+    app: &App,
+    wallet_layer: SceneNodePtr,
+    i18n_fish: &I18nBabelFish,
+    window_scale: PropertyFloat32,
+    send_tx_data: Arc<std::sync::Mutex<SendTxData>>,
+) -> SceneNodePtr {
+    let atom = &mut PropertyAtomicGuard::none();
+
+    let mut cc = expr::Compiler::new();
+    cc.add_const_f32("HEADER_HEIGHT", HEADER_HEIGHT);
+    cc.add_const_f32("BUTTON_HEIGHT", BUTTON_HEIGHT);
+    cc.add_const_f32("BUTTON_FONTSIZE", BUTTON_FONTSIZE);
+    cc.add_const_f32("AMOUNT_FONTSIZE", AMOUNT_FONTSIZE);
+    cc.add_const_f32("BASE_FONTSIZE", BASE_FONTSIZE);
+    cc.add_const_f32("HINT_FONTSIZE", HINT_FONTSIZE);
+    cc.add_const_f32("PADDING_X", PADDING_X);
+    cc.add_const_f32("PADDING_Y", PADDING_Y);
+    cc.add_const_f32("RECIPIENT_INPUT_MARGIN", RECIPIENT_INPUT_MARGIN);
+    cc.add_const_f32("RECIPIENT_INPUT_PADDING_X", RECIPIENT_INPUT_PADDING_X);
+    cc.add_const_f32("PASTE_WIDTH", PASTE_WIDTH);
+
+    // ============================================
+    // Step 2: Recipient layer
+    // ============================================
+    let send_step2_layer = create_layer("send_step2_layer");
+    let prop = send_step2_layer.get_property("rect").unwrap();
+    prop.set_default_f32(0, 0.).unwrap();
+    prop.set_default_f32(1, 0.).unwrap();
+    prop.set_default_expr(2, expr::load_var("w")).unwrap();
+    prop.set_default_expr(3, expr::load_var("h")).unwrap();
+    send_step2_layer.set_property_bool(atom, Role::App, "is_visible", false).unwrap();
+    send_step2_layer.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
+    let send_step2_layer = send_step2_layer
+        .setup(|me| Layer::new(me, app.renderer.clone(), app.redraw_trigger.clone()))
+        .await;
+    wallet_layer.link(send_step2_layer.clone());
+    create_back_shortcut(app, atom, &send_step2_layer).await;
+    let step2_is_visible =
+        PropertyBool::wrap(&send_step2_layer, Role::App, "is_visible", 0).unwrap();
+
+    let mut y = 0.;
+
+    y += HEADER_HEIGHT;
+
+    create_title(app, atom, &send_step2_layer, &window_scale, i18n_fish, "send", "SEND", &mut y)
+        .await;
+
+    // Selected token display
+    let node = create_text("send_selected_token_symbol");
+    let prop = node.get_property("rect").unwrap();
+    prop.set_default_f32(0, PADDING_X).unwrap();
+    prop.set_default_f32(1, y + PADDING_Y).unwrap();
+    prop.set_default_f32(2, 1000.).unwrap();
+    prop.set_default_f32(3, BASE_FONTSIZE).unwrap();
+    node.get_property("font_size").unwrap().set_default_f32(0, BASE_FONTSIZE).unwrap();
+    node.set_property_str(atom, Role::App, "text", "Token").unwrap();
+    // Class wiring: the selected token follows the shared wallet text token
+    let theme = app.sg_root.lookup_node("/theme").unwrap();
+    wire_color(&node, "text_color", &theme, "wallet.text_color").unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
+    let node = node
+        .setup(|me| {
+            Text::new(
+                me,
+                window_scale.clone(),
+                app.renderer.clone(),
+                i18n_fish.clone(),
+                app.redraw_trigger.clone(),
+            )
+        })
+        .await;
+    send_step2_layer.link(node);
+
+    y += PADDING_Y * 2. + BASE_FONTSIZE + 1.;
+
+    create_separator(app, atom, &send_step2_layer, "send_token_separator", &mut y, false).await;
+
+    // Recipient label
+    let node = create_text("send_recipient_label");
+    let prop = node.get_property("rect").unwrap();
+    prop.set_default_f32(0, PADDING_X).unwrap();
+    prop.set_default_f32(1, y + PADDING_Y).unwrap();
+    prop.set_default_f32(2, 1000.).unwrap();
+    prop.set_default_f32(3, SUBTITLE_FONTSIZE).unwrap();
+    node.get_property("font_size").unwrap().set_default_f32(0, SUBTITLE_FONTSIZE).unwrap();
+    node.set_property_str(atom, Role::App, "text", "Recipient").unwrap();
+    // Class wiring: the recipient label follows the shared wallet label token
+    wire_color(&node, "text_color", &theme, "wallet.label_color").unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
+    let node = node
+        .setup(|me| {
+            Text::new(
+                me,
+                window_scale.clone(),
+                app.renderer.clone(),
+                i18n_fish.clone(),
+                app.redraw_trigger.clone(),
+            )
+        })
+        .await;
+    send_step2_layer.link(node);
+
+    y += PADDING_Y * 2. + SUBTITLE_FONTSIZE;
+
+    // Paste button
+    let node = create_vector_art("send_paste_btn_bg");
+    let prop = node.get_property("rect").unwrap();
+    let code = cc.compile("w - RECIPIENT_INPUT_MARGIN - PASTE_WIDTH / 2").unwrap();
+    prop.set_default_expr(0, code).unwrap();
+    prop.set_default_f32(1, y + RECIPIENT_INPUT_HEIGHT / 2.).unwrap();
+    prop.set_default_f32(2, 500.).unwrap();
+    prop.set_default_f32(3, 500.).unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
+    let shape = shape::create_paste(COLOR_CYAN).scaled(PASTE_SCALE);
+    let prop = node.get_property("shape").unwrap();
+    prop.set_default_shape(0, shape).unwrap();
+    let node =
+        node.setup(|me| VectorArt::new(me, app.renderer.clone(), app.redraw_trigger.clone())).await;
+    send_step2_layer.link(node);
+
+    let node = create_button("send_paste_btn");
+    node.set_property_bool(atom, Role::App, "is_active", true).unwrap();
+    let prop = node.get_property("rect").unwrap();
+    let code = cc.compile("w - RECIPIENT_INPUT_MARGIN - PASTE_WIDTH").unwrap();
+    prop.set_default_expr(0, code).unwrap();
+    prop.set_default_f32(1, y).unwrap();
+    prop.set_default_f32(2, PASTE_WIDTH).unwrap();
+    prop.set_default_f32(3, RECIPIENT_INPUT_HEIGHT).unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
+
+    let (slot, recvr) = Slot::new("send_paste_clicked");
+    node.register("click", slot).unwrap();
+    let send_step2_layer2 = send_step2_layer.clone();
+    let redraw_clone = app.redraw_trigger.clone();
+    let listen_click = app.ex.spawn(async move {
+        while let Ok(_) = recvr.recv().await {
+            let Some(recipient_input) = send_step2_layer2.lookup_node("/send_recipient_input")
+            else {
+                continue
+            };
+            if let Some(clipboard_text) = clipboard::get() {
+                let atom = &mut redraw_clone.make_guard(gfxtag!("step2 recipient paste"));
+                recipient_input.set_property_str(atom, Role::App, "text", clipboard_text).unwrap();
+            }
+        }
+    });
+    app.tasks.lock().push(listen_click);
+
+    let node =
+        node.setup(|me| Button::new(me, app.renderer.clone(), app.redraw_trigger.clone())).await;
+    send_step2_layer.link(node);
+
+    // Recipient input
+    let recipient_input = create_singleline_edit("send_recipient_input");
+    recipient_input.set_property_bool(atom, Role::App, "is_active", true).unwrap();
+    recipient_input.set_property_bool(atom, Role::App, "is_focused", false).unwrap();
+    let prop = recipient_input.get_property("rect").unwrap();
+    prop.set_default_f32(0, RECIPIENT_INPUT_MARGIN + RECIPIENT_INPUT_PADDING_X).unwrap();
+    prop.set_default_f32(1, y).unwrap();
+    let code = cc
+        .compile("parent_w - RECIPIENT_INPUT_MARGIN * 2 - RECIPIENT_INPUT_PADDING_X - PASTE_WIDTH")
+        .unwrap();
+    prop.set_default_expr(2, code).unwrap();
+    prop.set_default_f32(3, RECIPIENT_INPUT_HEIGHT).unwrap();
+    recipient_input
+        .set_property_f32(atom, Role::App, "font_size", RECIPIENT_INPUT_FONTSIZE)
+        .unwrap();
+    recipient_input
+        .set_property_str(atom, Role::App, "placeholder_text", "recipient address")
+        .unwrap();
+    // Class wiring: the recipient input follows the shared edit tokens
+    wire_color(&recipient_input, "text_color", &theme, "edit.text_color").unwrap();
+    wire_color(&recipient_input, "text_hi_color", &theme, "edit.text_hi_color").unwrap();
+    wire_color(&recipient_input, "cursor_color", &theme, "edit.cursor_color").unwrap();
+    wire_color(&recipient_input, "hi_bg_color", &theme, "edit.hi_bg_color").unwrap();
+    wire_color(&recipient_input, "action_fg_color", &theme, "edit.action_fg_color").unwrap();
+    wire_color(&recipient_input, "action_bg_color", &theme, "edit.action_bg_color").unwrap();
+    let prop = recipient_input.get_property("placeholder_color").unwrap();
+    prop.set_default_f32_multi(&[0.3686, 0.6, 0.5451, 1.]).unwrap();
+    recipient_input.set_property_f32(atom, Role::App, "cursor_ascent", 0.).unwrap();
+    recipient_input
+        .set_property_f32(atom, Role::App, "cursor_descent", RECIPIENT_INPUT_FONTSIZE * 1.3)
+        .unwrap();
+    recipient_input
+        .set_property_f32(atom, Role::App, "select_ascent", RECIPIENT_INPUT_FONTSIZE * 1.3)
+        .unwrap();
+    recipient_input
+        .set_property_f32(atom, Role::App, "select_descent", RECIPIENT_INPUT_FONTSIZE / 3.)
+        .unwrap();
+    recipient_input
+        .set_property_f32(atom, Role::App, "handle_descent", RECIPIENT_INPUT_FONTSIZE / 2.5)
+        .unwrap();
+    recipient_input.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
+    let recipient_input = recipient_input
+        .setup(|me| {
+            BaseEdit::new(
+                me,
+                window_scale.clone(),
+                app.renderer.clone(),
+                app.redraw_trigger.clone(),
+                BaseEditType::SingleLine,
+                app.ex.clone(),
+            )
+        })
+        .await;
+    send_step2_layer.link(recipient_input.clone());
+
+    // Recipient input outline
+    let node = create_vector_art("send_recipient_input_outline");
+    let prop = node.get_property("rect").unwrap();
+    prop.set_default_f32(0, RECIPIENT_INPUT_MARGIN).unwrap();
+    prop.set_default_f32(1, y).unwrap();
+    let code = cc.compile("w - RECIPIENT_INPUT_MARGIN * 2").unwrap();
+    prop.set_default_expr(2, code).unwrap();
+    prop.set_default_f32(3, RECIPIENT_INPUT_HEIGHT).unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
+    let mut shape = VectorShape::new();
+    shape.add_filled_box(
+        expr::const_f32(0.),
+        expr::const_f32(0.),
+        expr::load_var("w"),
+        expr::load_var("h"),
+        [0.0902, 0.1333, 0.1333, 0.60],
+    );
+    shape.add_outline(
+        expr::const_f32(0.),
+        expr::const_f32(0.),
+        expr::load_var("w"),
+        expr::load_var("h"),
+        1.,
+        [0.2, 0.2745, 0.2784, 1.],
+    );
+    let prop = node.get_property("shape").unwrap();
+    prop.set_default_shape(0, shape).unwrap();
+    let node =
+        node.setup(|me| VectorArt::new(me, app.renderer.clone(), app.redraw_trigger.clone())).await;
+    send_step2_layer.link(node);
+
+    // Add recipient button
+    let (node, btn_layer_valid, btn_layer_inactive) = create_bottom_button_with_states(
+        app,
+        atom,
+        &send_step2_layer,
+        "send_add_recipient_btn",
+        &mut cc,
+        "add recipient",
+        "add recipient",
+        &window_scale,
+        i18n_fish,
+        false,
+    )
+    .await;
+    let recipient_input2 = recipient_input.clone();
+    let recipient_text = recipient_input.get_property("text").unwrap();
+    let recipient_text_sub = recipient_text.subscribe_modify();
+    let redraw = app.redraw_trigger.clone();
+    let btn_layer_valid_clone = btn_layer_valid.clone();
+    let btn_layer_inactive_clone = btn_layer_inactive.clone();
+    let listen_recipient_text = app.ex.spawn(async move {
+        while let Ok(_) = recipient_text_sub.receive().await {
+            let atom = &mut redraw.make_guard(gfxtag!("wallet recipient input recv"));
+            let addr = recipient_input2.get_property_str("text").unwrap();
+            let valid = parse_address(&addr).is_some();
+            // Cyan for valid, inactive for invalid: switch button state layers
+            btn_layer_valid_clone.set_property_bool(atom, Role::App, "is_visible", valid).unwrap();
+            btn_layer_inactive_clone
+                .set_property_bool(atom, Role::App, "is_visible", !valid)
+                .unwrap();
+        }
+    });
+    app.tasks.lock().push(listen_recipient_text);
+
+    let step2_is_visible2 = step2_is_visible.clone();
+    let redraw = app.redraw_trigger.clone();
+    let recipient_input2 = recipient_input.clone();
+    let send_tx_data3 = send_tx_data.clone();
+    let sg_root = app.sg_root.clone();
+    let (slot, recvr) = Slot::new("send_add_recipient_clicked");
+    node.register("click", slot).unwrap();
+    let listen_click = app.ex.spawn(async move {
+        while let Ok(_) = recvr.recv().await {
+            let text = recipient_input2.get_property_str("text").unwrap();
+            // Only proceed if the (trimmed) address is valid
+            let Some((text, addr)) = parse_address(&text) else {
+                continue;
+            };
+
+            let atom = &mut redraw.make_guard(gfxtag!("add recipient button"));
+
+            let data = {
+                let mut tx_data = send_tx_data3.lock().unwrap();
+                tx_data.recipient_str = Some(text.clone());
+                tx_data.recipient = Some(addr);
+                tx_data.clone()
+            };
+
+            // Update step3
+            if let Some(token_symbol) = &data.token_symbol {
+                let token_symbol_node = sg_root.lookup_node("/window/content/wallet/send_step3_layer/send_selected_token_symbol3").unwrap();
+                token_symbol_node.set_property_str(atom, Role::App, "text", token_symbol).unwrap();
+
+                // Update amount token symbol
+                if let Some(token_symbol_node) = sg_root.lookup_node("/window/content/wallet/send_step3_layer/send_amount_wrapper/send_amount_token_symbol") {
+                    // Role::App: schema-driven write, so the edit's text
+                    // watcher syncs its internal buffer.
+                    token_symbol_node.set_property_str(atom, Role::App, "text", token_symbol).unwrap();
+                }
+            }
+            if let Some(recipient_str) = &data.recipient_str {
+                let recipient_node = sg_root.lookup_node("/window/content/wallet/send_step3_layer/send_recipient_value3").unwrap();
+                recipient_node.set_property_str(atom, Role::App, "text", format_address(recipient_str)).unwrap();
+            }
+
+            // Reset error message when transitioning from step2 to step3
+            if let Some(error_node) = sg_root.lookup_node("/window/content/wallet/send_step3_layer/error") {
+                error_node.set_property_str(atom, Role::App, "text", "").unwrap();
+            }
+
+            step2_is_visible2.set(atom, false);
+            if let Some(step3) = sg_root.lookup_node("/window/content/wallet/send_step3_layer") {
+                step3.set_property_bool(atom, Role::App, "is_visible", true).unwrap();
+            }
+        }
+    });
+    app.tasks.lock().push(listen_click);
+
+    send_step2_layer
+}

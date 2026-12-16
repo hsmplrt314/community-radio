@@ -1,0 +1,4 @@
+toml==0.10.2
+typing_extensions==4.15.0
+urwid==3.0.5
+wcwidth==0.6.0

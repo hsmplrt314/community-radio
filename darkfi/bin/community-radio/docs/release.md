@@ -1,0 +1,32 @@
+# Source release checklist
+
+Community Radio publishes source, configuration examples and documentation. Builders compile their own station or Android app. A project APK, binary package and project Android signing key are outside this release process.
+
+## Prepare the source
+
+1. Review the full commit range for the release, including authorship, bundled artwork and media provenance. Check for local paths, credentials, private logs, database files, signing material and onion secrets.
+2. Record the full Git commit ID. Verify that the source ref is available to readers before advertising a clone command. If using a tag, confirm it resolves to that commit.
+3. Keep the DarkFi integration in the full repository. A separate operator-facing repository can link to the pinned revision and its guides. Preserve the relative Cargo dependency paths. Do not maintain a second edited copy of the Rust sources.
+4. If offering a source archive, generate it from the reviewed Git tree and provide its checksum. Confirm the extracted source contains the dependencies referenced by path. Document external downloads and build tools.
+
+## Validate the committed tree
+
+Use an independent clean checkout. Keep local test edits and working-tree data out of the release evidence. Record the toolchain, target, feature selection, passing tests, skipped fixtures and known failures.
+
+- Follow the [station build](../README.md) and check the default station build separately.
+- From bin/community-radio run make fmt, make clippy and make test. Review any formatting changes. Record whether RADIO_P2P_FIXTURE was available.
+- Verify the listener-only library from bin/community-radio with the command below.
+- Follow the [Android build](android.md) with Radio enabled. Check the standard app build separately. Record any app-wide test or lint failures independently from radio-specific results.
+
+```sh
+RUSTFLAGS="" cargo check --locked --release --no-default-features --features p2p-tor --lib
+```
+
+## Independent station acceptance
+
+- Review the [helper and runtime requirements](runtime.md) and [network policy](network.md). Confirm helper provenance and platform support. Verify the actual restrictions under the dedicated service account, including startup failure with a missing helper or network policy.
+- Use a separate machine, unique IRC identity, station directory, cache and onion identity. Verify browser and native listening, a track transition, an ident, reconnect and restart recovery.
+- Add the independent endpoint in the same client, switch back to the original station and confirm both saved entries survive restart.
+- Check that a builder can repeat a locally signed update without losing saved stations. Keep all private signing material on the builder's machine.
+
+Record outstanding limitations in the release notes. A successful production deployment and syntax checks alone do not establish independent reproducibility.
