@@ -1,18 +1,23 @@
 # Build from source
 
-Start in the distribution root containing README.md and the darkfi directory. A normal clone or extracted GitHub ZIP includes the radio code. The reference environment is Linux x86-64 with Rust, Cargo and GNU Make. Follow the [DarkFi prerequisites](../darkfi/README.md) for native libraries and build tools.
+## Get a matching checkout
 
-## Check the source layout
+For the quickest build, use the integrated Codeberg revision. It already contains the station and player. Run this from a directory without a darkfi child folder. Linux x86-64 with Rust, Cargo and GNU Make is the reference environment. Install the DarkFi native build prerequisites for your platform.
 
 ```sh
-ls darkfi/bin/community-radio/src/main.rs darkfi/bin/app/src/plugin/radio.rs
+(
+    set -e
+    test ! -e darkfi
+    git clone --single-branch --branch community-radio https://codeberg.org/shayan13g/darkfi.git darkfi
+    git -C darkfi checkout --detach 059899c9033df60039772edb7c61c23f9f905eb5
+)
 ```
 
-See the [source history](../CHANGELOG.md) for the corresponding Codeberg revision.
+To integrate the GitHub files into a clean DarkFi base yourself, follow [manual integration](integrate.md) instead. Start the build commands below from the parent of darkfi.
 
 ## Android player
 
-The optional plugin adds a player to DarkFi alongside DarkIRC and DRK. No station process is needed to listen. Prepare Podman, wget and the DarkFi Android build image named apk. See [the Android guide at this revision](../darkfi/bin/community-radio/docs/android.md) for prerequisites and builder-managed signing.
+The optional plugin adds a player to DarkFi alongside DarkIRC and DRK. No station process is needed to listen. Prepare Podman, wget and the DarkFi Android build image named apk. See [the Android guide at this revision](../station/docs/android.md) for prerequisites and builder-managed signing.
 
 ```sh
 (

@@ -1,3 +1,0 @@
-# Adding methods
-
-TODO

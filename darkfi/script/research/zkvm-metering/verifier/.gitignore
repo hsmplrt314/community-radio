@@ -1,5 +1,0 @@
-/target
-Cargo.lock
-rustfmt.toml
-verifier
-*.zst

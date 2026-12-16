@@ -6,14 +6,17 @@ Community Radio pairs a Rust station with an optional player in the DarkFi app. 
 
 **Source only · Community project · Independent installation testing in progress**
 
-## Browse the Rust source
+## Source code
 
-- [Station source](darkfi/bin/community-radio/src) · [Entry point](darkfi/bin/community-radio/src/main.rs) · [Broadcasting](darkfi/bin/community-radio/src/broadcast.rs)
-- [Native radio protocol](darkfi/bin/community-radio/src/p2p) · [Track metadata](darkfi/bin/community-radio/src/p2p/metadata.rs)
-- [Player plugin](darkfi/bin/app/src/plugin/radio.rs) · [Station manager](darkfi/bin/app/src/plugin/radio/stations.rs) · [Visualizer](darkfi/bin/app/src/plugin/radio/visualizer.rs)
-- [Radio interface](darkfi/bin/app/src/app/schema/radio.rs) · [Saved stations](darkfi/bin/app/src/app/schema/radio/stations.rs)
+| Component | Browse | Build |
+| --- | --- | --- |
+| Station | [Rust source](station/src) · [Broadcasting](station/src/broadcast.rs) · [Native protocol](station/src/p2p) | [Linux station](docs/build.md#station) |
+| Radio plugin | [Player](plugin/src/plugin/radio.rs) · [Metadata](plugin/src/plugin/radio/metadata.rs) · [Visualizer](plugin/src/plugin/radio/visualizer.rs) | [Android player](docs/build.md#android-player) |
+| Radio interface | [Controls](plugin/src/app/schema/radio.rs) · [Station editor](plugin/src/app/schema/radio/stations.rs) | [Manual integration](docs/integrate.md) |
 
-The [DarkFi source tree](darkfi) is included at [Codeberg revision 059899c90](https://codeberg.org/shayan13g/darkfi/src/commit/059899c9033df60039772edb7c61c23f9f905eb5). Keep the full directory together for local Cargo dependencies.
+The station runs independently of the app. Its Cargo manifest uses local DarkFi dependencies. The player compiles inside the DarkFi app. Download this repository to read the radio code or follow the [build guide](docs/build.md) to obtain the matching DarkFi checkout.
+
+[Shared app changes](plugin/integration.diff) · [Exact revisions](REVISIONS.txt) · [Integrated development branch](https://codeberg.org/shayan13g/darkfi/src/branch/community-radio)
 
 ## Listen to DRK RADIO
 
@@ -25,17 +28,6 @@ Join `#drk-radio` in DarkIRC. Send `!listen` for the station’s current address
 | Listen in DarkFi | [Build Android with the Radio plugin](docs/build.md#android-player), open Radio, then press Play. |
 | Request music or vote | See the [DarkIRC commands](docs/listen.md#darkirc-commands). |
 | Host a separate station | Start with the [operator guide](docs/operate.md). |
-
-## Get the source
-
-Download **Code → Download ZIP** and extract it, or run
-
-```sh
-git clone https://github.com/hsmplrt314/community-radio.git
-cd community-radio
-```
-
-Follow the [build guide](docs/build.md) from the folder containing this README.
 
 ## Project status
 

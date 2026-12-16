@@ -1,1 +1,0 @@
-from lottery import DarkfiTable

@@ -1,0 +1,166 @@
+diff --git a/bin/app/Cargo.lock b/bin/app/Cargo.lock
+index f562ef6d06437c6d2c4b64d76d9d1beeab5c109f..a8a95476171850e94b65db70e93d0fdb426b3e7d 100644
+--- a/bin/app/Cargo.lock
++++ b/bin/app/Cargo.lock
+@@ -1498,6 +1498,21 @@ dependencies = [
+  "memchr",
+ ]
+ 
++[[package]]
++name = "community-radio"
++version = "0.1.0"
++dependencies = [
++ "async-trait",
++ "darkfi",
++ "darkfi-serial",
++ "data-encoding",
++ "sha3 0.10.9",
++ "smol",
++ "thiserror 2.0.18",
++ "tracing",
++ "url",
++]
++
+ [[package]]
+ name = "compare"
+ version = "0.0.6"
+@@ -1930,6 +1945,7 @@ dependencies = [
+  "chrono",
+  "clap 4.6.1",
+  "colored",
++ "community-radio",
+  "crypto_box",
+  "darkfi",
+  "darkfi-sdk",
+diff --git a/bin/app/Cargo.toml b/bin/app/Cargo.toml
+index d0ed6348de44f18ff037946cef008682a106b5b6..e33d4722e77529c61539a74e5018d2b5f896a46e 100644
+--- a/bin/app/Cargo.toml
++++ b/bin/app/Cargo.toml
+@@ -20,6 +20,9 @@ glam = "0.30.9"
+ #async_zmq = "0.4.0"
+ zeromq = { version = "0.4.1", default-features = false, features = ["async-std-runtime", "all-transport"] }
+ darkirc = { path = "../darkirc", optional = true }
++
++community-radio = { path = "../community-radio", default-features = false, features = ["p2p-tor"], optional = true }
++
+ crypto_box = { version = "0", optional = true }
+ darkfi = {path = "../../", features = ["async-daemonize", "event-graph", "net", "util", "system", "tx", "zk"]}
+ darkfi-sdk = {path = "../../src/sdk", features = ["async"]}
+@@ -82,6 +85,7 @@ enable-debug-gfxapi = []
+ enable-plugin-darkirc = ["dep:darkirc", "dep:crypto_box"]
+ enable-plugin-fud = ["dep:fud"]
+ enable-plugin-drk = ["dep:drk"]
++enable-plugin-radio = ["dep:community-radio"]
+ enable-plugins = ["enable-plugin-darkirc", "enable-plugin-fud", "enable-plugin-drk"]
+ 
+ # Main app schema layout
+diff --git a/bin/app/src/app/mod.rs b/bin/app/src/app/mod.rs
+index ccd421bd528e83b0c1b6a8866533e63cceefab56..73db67a1637fa934fabb5887f130d12b9610b797 100644
+--- a/bin/app/src/app/mod.rs
++++ b/bin/app/src/app/mod.rs
+@@ -80,11 +80,14 @@ pub struct App {
+     /// The app kvdb, set once in `setup()`; widgets that persist to it
+     /// (e.g. the wallet screen's feed chatview) read it from here.
+     pub kv_db: std::sync::OnceLock<KvDb>,
++    #[cfg(feature = "enable-plugin-radio")]
++    pub radio: Arc<crate::plugin::radio::RadioController>,
+ }
+ 
+ impl App {
+     pub fn new(sg_root: SceneNodePtr, renderer: Renderer, ex: ExecutorPtr) -> Arc<Self> {
+         let (redraw_trigger, redraw_rx) = RedrawTrigger::new();
++
+         Arc::new(Self {
+             sg_root,
+             ex,
+@@ -96,6 +99,8 @@ impl App {
+             is_started: AtomicBool::new(false),
+             theme_ctx: SyncMutex::new(None),
+             kv_db: std::sync::OnceLock::new(),
++            #[cfg(feature = "enable-plugin-radio")]
++            radio: Arc::new(crate::plugin::radio::RadioController::new()),
+         })
+     }
+ 
+@@ -275,6 +280,9 @@ impl App {
+     }
+ 
+     pub fn stop(&self) {
++        #[cfg(feature = "enable-plugin-radio")]
++        self.radio.stop();
++
+         let window_node = self.sg_root.lookup_node("/window").unwrap();
+         match window_node.pimpl() {
+             Pimpl::Window(win) => win.stop(),
+diff --git a/bin/app/src/app/schema/mod.rs b/bin/app/src/app/schema/mod.rs
+index cbc3efb77f8252e46b0e97abba346d02992a9fcf..cbede04652cb93585ba5a3f21260b684e9e6d7af 100644
+--- a/bin/app/src/app/schema/mod.rs
++++ b/bin/app/src/app/schema/mod.rs
+@@ -41,6 +41,8 @@ use crate::{
+ pub mod chat;
+ pub mod menu;
+ use menu::channel::Channel;
++#[cfg(feature = "enable-plugin-radio")]
++pub mod radio;
+ pub mod settings;
+ pub mod test;
+ pub mod test_chatview;
+@@ -2044,8 +2046,15 @@ pub async fn make(
+ 
+     settings::make(app, content.clone(), i18n_fish).await;
+ 
++    #[cfg(feature = "enable-plugin-radio")]
++    radio::make(app, content.clone(), i18n_fish).await;
++
+     // Setup the wallet and settings buttons after their target layers exist
+     menu::setup_wallet_button(app, chat_layer.clone(), i18n_fish).await;
++
++    #[cfg(feature = "enable-plugin-radio")]
++    radio::setup_radio_button(app, chat_layer.clone(), i18n_fish).await;
++
+     menu::setup_settings_button(app, chat_layer).await;
+ 
+     // @@@ Debug stuff @@@
+diff --git a/bin/app/src/plugin/mod.rs b/bin/app/src/plugin/mod.rs
+index 466a8ea21d9953e454d11389d58014b45c92603b..e6ecae08a7873c0f33368ac4846ab8253213b7d8 100644
+--- a/bin/app/src/plugin/mod.rs
++++ b/bin/app/src/plugin/mod.rs
+@@ -31,6 +31,9 @@ pub mod drk;
+ #[cfg(feature = "enable-plugin-drk")]
+ pub use drk::DrkPluginPtr as DrkPtr;
+ 
++#[cfg(feature = "enable-plugin-radio")]
++pub mod radio;
++
+ #[cfg(feature = "enable-plugin-darkirc")]
+ pub use darkirc::DarkIrc;
+ #[cfg(feature = "enable-plugin-drk")]
+diff --git a/bin/app/src/sfx.rs b/bin/app/src/sfx.rs
+index a8cb4c99a84a4c5aca5d101197fc36605d7dd5e9..b54aeddf3a54f10ab5d38c9473c71bdb56664997 100644
+--- a/bin/app/src/sfx.rs
++++ b/bin/app/src/sfx.rs
+@@ -160,10 +160,13 @@ fn spawn_idle_reaper() -> mpsc::Sender<()> {
+ /// cpal's AAudio backend fetches the JavaVM and Activity from the
+ /// `ndk-context` crate, which miniquad does not initialize itself.
+ #[cfg(target_os = "android")]
+-fn init_android_context() {
++pub(crate) fn init_android_context() {
+     use miniquad::native::android;
++    use std::sync::Once;
+ 
+-    unsafe {
++    static INIT: Once = Once::new();
++
++    INIT.call_once(|| unsafe {
+         let env = crate::android::get_jni_env();
+         let mut vm: *mut android::ndk_sys::JavaVM = std::ptr::null_mut();
+         let get_java_vm = (**env).GetJavaVM.unwrap();
+@@ -171,7 +174,7 @@ fn init_android_context() {
+         assert!(!vm.is_null());
+         assert!(!android::ACTIVITY.is_null());
+         ndk_context::initialize_android_context(vm as *mut _, android::ACTIVITY as *mut _);
+-    }
++    });
+ }
+ 
+ static MASTER_VOLUME: atomic::AtomicU32 = atomic::AtomicU32::new(100);

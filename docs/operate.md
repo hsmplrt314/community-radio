@@ -4,7 +4,7 @@ Start with a [native station build](build.md#station) on a separate Linux host. 
 
 ## Prepare
 
-Read these files in the pinned checkout under `darkfi/bin/community-radio/`.
+Read these files in [station](../station), installed as `darkfi/bin/community-radio/` in the build checkout.
 
 | File | Decision |
 | --- | --- |
@@ -16,7 +16,6 @@ Read these files in the pinned checkout under `darkfi/bin/community-radio/`.
 | contrib/tor/torrc.example | Onion port mappings |
 | docs/protocol.md | Native metadata and compatibility |
 
-[Browse the pinned station sources on Codeberg](https://codeberg.org/shayan13g/darkfi/src/commit/059899c9033df60039772edb7c61c23f9f905eb5/bin/community-radio).
 
 Choose a unique nickname, IRC username, channel, database, cache and onion identity. Keep the public listening addresses separate from the private loopback binds. Adapt the network template to your actual account and resolver. Check loaded rules and sandbox behavior before accepting media requests. Keep private settings outside the repository.
 

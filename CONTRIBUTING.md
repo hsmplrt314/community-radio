@@ -4,4 +4,4 @@ Use this repository for listener and operator documentation. The Rust implementa
 
 Keep station and app changes reviewable separately. Mention the module in each commit subject. Record the revision, enabled features, exact commands, test results and skipped checks. Redact logs before sharing.
 
-Publish implementation changes to Codeberg first. Import the reviewed Git tree into darkfi/ and update the README and changelog together. Compare the imported tree ID against the source tree ID and verify a clean GitHub clone.
+Publish reviewed source changes on Codeberg first. Refresh station/, plugin/, the shared app diff and revision record together. Check that the distribution covers every changed path and that the integrated files match the recorded revision.
