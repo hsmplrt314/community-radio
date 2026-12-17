@@ -18,6 +18,8 @@ The station runs independently of the app. Its Cargo manifest uses local DarkFi 
 
 [Shared app changes](plugin/integration.diff) · [Exact revisions](REVISIONS.txt) · [Integrated development branch](https://codeberg.org/shayan13g/darkfi/src/branch/community-radio)
 
+Use `make android RADIO=1` from `bin/app` in the matching DarkFi checkout. The [Android service](plugin/src/plugin/radio/RadioService.java) and [build helper](plugin/src/plugin/radio/build-android.sh) ship with the plugin. The standard Android build leaves Radio disabled.
+
 ## Listen to DRK RADIO
 
 Join `#drk-radio` in DarkIRC. Send `!listen` for the station’s current addresses or `!now` for the track and artist.
@@ -31,6 +33,6 @@ Join `#drk-radio` in DarkIRC. Send `!listen` for the station’s current address
 
 ## Project status
 
-Native Tor playback, title and artist display, and the station editor have been exercised on Android against DRK RADIO. Screen-off playback remains unreliable. A clean second-host deployment, recovery rehearsal and load testing are still open. This project does not publish APKs or station executables.
+Native Tor playback, title and artist display, and the station editor have been exercised on Android against DRK RADIO. Background and screen-off playback passed a device check on Android 13. Network interruptions and device power management can still affect playback. A clean second-host deployment, recovery rehearsal and load testing are still open. This project does not publish APKs or station executables.
 
 [Build instructions](docs/build.md) · [Listener guide](docs/listen.md) · [Operator guide](docs/operate.md) · [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Reporting issues safely](SECURITY.md)

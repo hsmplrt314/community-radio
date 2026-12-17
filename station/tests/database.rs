@@ -332,3 +332,27 @@ fn prevents_duplicate_claims_across_connections() {
     assert!(first.claim_pending_request().unwrap().is_some());
     assert!(second.claim_pending_request().unwrap().is_none());
 }
+
+#[test]
+fn empty_queue_does_not_require_writer_lock() {
+    let directory = TestDirectory::new();
+    let path = directory.database_path();
+
+    let mut database = Database::open(&path).unwrap();
+    let mut writer = rusqlite::Connection::open(&path).unwrap();
+
+    let transaction =
+        writer.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).unwrap();
+
+    assert!(database.claim_pending_request().unwrap().is_none());
+
+    transaction.rollback().unwrap();
+
+    let id = database.insert_request("https://example.org/track", "alice", 1000).unwrap();
+
+    let request = database.claim_pending_request().unwrap().unwrap();
+
+    assert_eq!(request.id, id);
+    assert_eq!(request.status, "resolving");
+    assert!(database.claim_pending_request().unwrap().is_none());
+}

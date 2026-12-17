@@ -22,6 +22,61 @@ Use an independent clean checkout. Keep local test edits and working-tree data o
 RUSTFLAGS="" cargo check --locked --release --no-default-features --features p2p-tor --lib
 ```
 
+## Android plugin acceptance
+
+Verify both Android build configurations from bin/app.
+
+```sh
+make android
+```
+
+The standard build should retain the existing application features without registering RadioService or adding Radio-specific Android permissions.
+
+```sh
+make android RADIO=1
+```
+
+The Radio-enabled build should retain the standard release features and register the optional Radio components.
+
+Verify the following before publishing an updated source distribution.
+
+- The original MainActivity.java, ForegroundService.java and quad.toml remain unchanged.
+- The Radio build includes RadioService, the activity bridge and the native command and metadata interfaces.
+- The generated manifest declares a private media playback service.
+- The application retains its existing package identity.
+- The Radio font and its accompanying distribution file are present.
+- Opening Radio, adding a station and editing an entry work without crashes.
+- Playback starts and stops correctly.
+- Track metadata follows audible playback.
+- Background playback and notification controls work on the tested device.
+- Audio focus changes and output disconnection are handled.
+- Playback recovery is tested after a temporary network interruption.
+- The application remains usable when Radio is disabled.
+
+Record device-specific limitations and distinguish simulated packaging checks from actual APK and device verification.
+
+## Station reliability
+
+Verify that the station handles temporary database contention and retains bounded retry behavior.
+
+Check interrupted request recovery during a controlled restart. Confirm that queued requests, cached recordings and the library remain available.
+
+Verify that HEAD requests to /radio.ogg return audio response headers without creating a streaming subscription.
+
+Test the MPV command advertised by DarkIRC and the web player through a working Tor proxy.
+
+Monitor the service watchdog, process restarts, database errors, listener rejections and slow listener drops during extended operation.
+
+## Source distribution synchronization
+
+The integrated DarkFi repository is the source of implementation changes.
+
+The separate Community Radio distribution contains the station sources, plugin-owned files, shared integration diff and exact source revisions.
+
+Refresh these components together from the reviewed commit. Verify that a clean integration reproduces the intended station and application files.
+
+Exclude compiled executables, APKs, signing keys, station databases, cached recordings, private configuration and onion service secrets.
+
 ## Independent station acceptance
 
 - Review the [helper and runtime requirements](runtime.md) and [network policy](network.md). Confirm helper provenance and platform support. Verify the actual restrictions under the dedicated service account, including startup failure with a missing helper or network policy.

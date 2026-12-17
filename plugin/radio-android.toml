@@ -1,0 +1,10 @@
+[[package.metadata.android.permission]]
+name = "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+
+[[package.metadata.android.permission]]
+name = "android.permission.POST_NOTIFICATIONS"
+
+[[package.metadata.android.service]]
+name = ".RadioService"
+foreground_service_type = "mediaPlayback"
+exported = false

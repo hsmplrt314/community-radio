@@ -9,7 +9,7 @@ For the quickest build, use the integrated Codeberg revision. It already contain
     set -e
     test ! -e darkfi
     git clone --single-branch --branch community-radio https://codeberg.org/shayan13g/darkfi.git darkfi
-    git -C darkfi checkout --detach 059899c9033df60039772edb7c61c23f9f905eb5
+    git -C darkfi checkout --detach 7dd0f9bef13fa2883396f312c75d3fcc44547a02
 )
 ```
 
@@ -25,13 +25,13 @@ The optional plugin adds a player to DarkFi alongside DarkIRC and DRK. No statio
     cd darkfi/bin/app
     podman image inspect apk --format '{{.Id}}'
     test ! -e darkfi-app.apk
-    make android RELEASE_FEATURES="--features=schema-app,enable-filelog,enable-plugin-darkirc,enable-plugin-drk,enable-plugin-radio"
+    make android RADIO=1
     test -s darkfi-app.apk
     sha256sum darkfi-app.apk
 )
 ```
 
-The build expects a fresh output path. Preserve earlier builds separately. Keep your signing identity outside the checkout and reuse it for updates. The app uses the existing darkfi.darkfi_app package ID. An unrelated key can prevent an in-place update. The Makefile's install-apk target attempts to uninstall first, which can erase app data. Read the signing and update instructions before installing.
+The example checks for an existing APK to avoid overwriting it. Running `make android` without `RADIO=1` builds the standard application at the same path. Keep your signing identity outside the checkout and reuse it for updates. The app uses the existing darkfi.darkfi_app package ID. An unrelated key can prevent an in-place update. The Makefile's install-apk target attempts to uninstall first, which can erase app data. Read the signing and update instructions before installing.
 
 ## Station
 

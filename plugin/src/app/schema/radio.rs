@@ -162,46 +162,30 @@ fn control_shape(icon: RadioIcon, color: [f32; 4]) -> VectorShape {
     shape
 }
 
-const VISUALIZER_SIZE: f32 = 100.;
+const VISUALIZER_SIZE: f32 = 112.;
 
 fn pulse_delta_shape(frame: &VisualizerFrame, color: [f32; 4]) -> VectorShape {
     let mut shape = VectorShape::new();
+
+    let color = if color == PlaybackState::Playing.color() {
+        [66. / 255., 233. / 255., 1., 1.]
+    } else {
+        color
+    };
+
+    let violet = [137. / 255., 117. / 255., 1., 1.];
+    let magenta = [240. / 255., 91. / 255., 1., 1.];
+    let lavender = [192. / 255., 164. / 255., 1., 1.];
+    let pink = [1., 66. / 255., 125. / 255., 1.];
 
     let top = -0.85;
     let bottom = 1.;
     let width = 0.95;
     let center = (2. * top + bottom) / 3.;
 
-    let bass = frame.bands[0];
-    let low_mid = frame.bands[1];
-    let mid = frame.bands[2];
-    let high = frame.bands[3];
+    let [bass, low_mid, mid, high] = frame.bands;
 
-    let wave_color = [color[0] * 0.75, color[1] * 0.85, color[2] * 0.85, color[3]];
-
-    // Independent left and right audio waveforms.
-    for (side, samples) in [(-1_f32, &frame.left), (1_f32, &frame.right)] {
-        let mut previous = None;
-
-        for (index, sample) in samples.iter().enumerate() {
-            let position = index as f32 / (samples.len() - 1) as f32;
-            let x = side * (0.62 + position * 0.83);
-
-            let envelope = (std::f32::consts::PI * position).sin();
-
-            let y = sample.clamp(-1., 1.) * envelope * 0.48;
-
-            let point = [x, y];
-
-            if let Some(previous) = previous {
-                shape_line(&mut shape, previous, point, 0.022, wave_color);
-            }
-
-            previous = Some(point);
-        }
-    }
-
-    // Original outer triangle.
+    // Outer playback-state triangle.
     shape_outline(
         &mut shape,
         &[[-width, top], [width, top], [0., bottom], [-width, top]],
@@ -209,11 +193,11 @@ fn pulse_delta_shape(frame: &VisualizerFrame, color: [f32; 4]) -> VectorShape {
         color,
     );
 
-    // Original intersecting triangular mesh.
+    // Interlocking frequency-reactive triangles.
     for (base, energy, secondary_energy, palette, secondary_palette) in [
-        (0.78_f32, low_mid, mid, [0.16, 0.35, 0.55, 1.], [0.13, 0.47, 0.51, 1.]),
-        (0.52, high, high, [0.24, 0.90, 0.63, 1.], [0.24, 0.90, 0.63, 1.]),
-        (0.26, bass, bass, [0.62, 0.14, 0.28, 1.], [0.62, 0.14, 0.28, 1.]),
+        (0.78_f32, low_mid, mid, violet, magenta),
+        (0.52, high, high, lavender, lavender),
+        (0.26, bass, bass, pink, pink),
     ] {
         let scale = base * (0.85 + energy * 0.15);
 
@@ -221,7 +205,7 @@ fn pulse_delta_shape(frame: &VisualizerFrame, color: [f32; 4]) -> VectorShape {
         let right = [width * scale, center + (top - center) * scale];
         let tip = [0., center + (bottom - center) * scale];
 
-        let brightness = 0.65 + energy * 0.35;
+        let brightness = 0.88 + energy * 0.12;
 
         let mesh_color =
             [palette[0] * brightness, palette[1] * brightness, palette[2] * brightness, palette[3]];
@@ -232,7 +216,7 @@ fn pulse_delta_shape(frame: &VisualizerFrame, color: [f32; 4]) -> VectorShape {
 
         let opposite = [(right[0] + tip[0]) / 2., (right[1] + tip[1]) / 2.];
 
-        let secondary_brightness = 0.65 + secondary_energy * 0.35;
+        let secondary_brightness = 0.88 + secondary_energy * 0.12;
 
         let secondary_color = [
             secondary_palette[0] * secondary_brightness,
@@ -291,6 +275,9 @@ async fn row_label(
     prop.set_default_f32(3, 40. * SCALE).unwrap();
 
     let (color, size) = match name {
+        "radio_station_heading" => ([0.35, 1., 0.80, 1.], font_size),
+        "radio_track_heading" => ([0.96, 1., 0.99, 1.], font_size),
+        "radio_artist_heading" => ([0.55, 0.95, 0.89, 1.], font_size),
         "apply_label" | "add_label" | "done_label" => ([0.70, 1., 0.86, 1.], font_size.max(15.)),
         "edit_label" | "edit_name_label" => ([0.55, 0.95, 1., 1.], font_size.max(13.)),
         "clear_label" => ([1., 0.64, 0.69, 1.], font_size.max(14.)),
@@ -317,14 +304,18 @@ async fn row_label(
     )
     .unwrap();
 
+    let custom_layout =
+        matches!(name, "radio_station_heading" | "radio_track_heading" | "radio_artist_heading");
+
     let node = node
         .setup(|me| {
-            Text::new(
+            Text::new_with_layout(
                 me,
                 window_scale,
                 app.renderer.clone(),
                 i18n_fish.clone(),
                 app.redraw_trigger.clone(),
+                if custom_layout { Some(crate::text::radio::make_layout) } else { None },
             )
         })
         .await;
@@ -854,11 +845,12 @@ pub async fn make(app: &App, content: SceneNodePtr, i18n_fish: &I18nBabelFish) {
 
     back_shortcut(app, &console, "/back_btn").await;
 
-    let station_title = label(app, &console, i18n_fish, "title", "DRK RADIO", 40., 22.).await;
+    let station_title =
+        label(app, &console, i18n_fish, "radio_station_heading", "DRK RADIO", 40., 25.).await;
 
-    let track_title = label(app, &console, i18n_fish, "track_title", "", 0., 16.).await;
+    let track_title = label(app, &console, i18n_fish, "radio_track_heading", "", 0., 21.).await;
 
-    let track_artist = label(app, &console, i18n_fish, "track_artist", "", 0., 12.).await;
+    let track_artist = label(app, &console, i18n_fish, "radio_artist_heading", "", 0., 16.).await;
 
     let status =
         label(app, &console, i18n_fish, "status", app.radio.playback_state().label(), 250., 15.)
@@ -998,11 +990,11 @@ pub async fn make(app: &App, content: SceneNodePtr, i18n_fish: &I18nBabelFish) {
     let change = button(app, &console, "change_btn", 0.).await;
 
     for (name, position) in [
-        ("title", 0.065),
+        ("radio_station_heading", 0.065),
         ("visualizer", 0.235),
         ("status", 0.385),
-        ("track_title", 0.425),
-        ("track_artist", 0.460),
+        ("radio_track_heading", 0.422),
+        ("radio_artist_heading", 0.462),
         ("format", 0.495),
         ("duration", 0.530),
         ("stop_icon", 0.600),
@@ -1343,7 +1335,10 @@ pub async fn make(app: &App, content: SceneNodePtr, i18n_fish: &I18nBabelFish) {
     // Playback controls
 
     let radio = app.radio.clone();
+
+    #[cfg(not(target_os = "android"))]
     let executor = app.ex.clone();
+
     let selected_address = selected.clone();
     let message = status.clone();
 
@@ -1360,6 +1355,12 @@ pub async fn make(app: &App, content: SceneNodePtr, i18n_fish: &I18nBabelFish) {
 
                 message.set_property_str(atom, Role::App, "text", "INVALID ENDPOINT").unwrap();
 
+                continue
+            };
+
+            #[cfg(target_os = "android")]
+            let Some(executor) = crate::GOD.get().map(|god| god._bg_ex.clone()) else {
+                tracing::warn!("Radio background runtime is unavailable");
                 continue
             };
 
@@ -1480,17 +1481,17 @@ pub async fn make(app: &App, content: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                     })
                     .unwrap_or("RADIO STATION");
 
-                short_metadata(name, 28)
+                name.to_owned()
             };
 
             let title = metadata
                 .as_ref()
-                .map(|metadata| short_metadata(metadata.title.as_str(), 36))
+                .map(|metadata| metadata.title.as_str().to_owned())
                 .unwrap_or_default();
 
             let artist = metadata
                 .as_ref()
-                .map(|metadata| short_metadata(metadata.artist.as_str(), 36))
+                .map(|metadata| metadata.artist.as_str().to_owned())
                 .unwrap_or_default();
 
             let metadata_display = (station_name, title, artist);
@@ -1507,7 +1508,15 @@ pub async fn make(app: &App, content: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                 _ => format_duration(std::time::Duration::from_secs(elapsed)),
             };
 
-            {
+            let visualizer_state = (playback, frame);
+
+            let display_changed = previous != Some(current) ||
+                previous_format != Some(audio_format) ||
+                previous_duration.as_ref() != Some(&duration_text) ||
+                previous_metadata.as_ref() != Some(&metadata_display) ||
+                previous_visualizer != Some(visualizer_state);
+
+            if display_changed {
                 let atom = &mut redraw.make_guard(gfxtag!("radio_display"));
 
                 if previous_metadata.as_ref() != Some(&metadata_display) {
@@ -1593,8 +1602,6 @@ pub async fn make(app: &App, content: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                     previous_duration = Some(duration_text);
                 }
 
-                let visualizer_state = (playback, frame);
-
                 if previous_visualizer != Some(visualizer_state) {
                     visualizer
                         .set_property_shape(
@@ -1610,7 +1617,9 @@ pub async fn make(app: &App, content: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                 }
             }
 
-            smol::Timer::after(std::time::Duration::from_millis(50)).await;
+            let interval = if playback == PlaybackState::Playing && !muted { 50 } else { 200 };
+
+            smol::Timer::after(std::time::Duration::from_millis(interval)).await;
         }
     });
 

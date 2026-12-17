@@ -7,6 +7,42 @@ use crate::{resolver::TrackMetadata, schema};
 pub type Result<T> = rusqlite::Result<T>;
 pub const MAX_OUTSTANDING_REQUESTS: u32 = 5;
 
+const MEDIA_RETRY_DELAYS_MS: [u64; 3] = [100, 250, 500];
+
+pub(crate) fn retry_busy<T>(
+    operation: &'static str,
+    mut action: impl FnMut() -> Result<T>,
+) -> Result<T> {
+    for (attempt, delay) in MEDIA_RETRY_DELAYS_MS.into_iter().enumerate() {
+        match action() {
+            Err(err) if err.sqlite_error_code() == Some(rusqlite::ErrorCode::DatabaseBusy) => {
+                tracing::warn!(
+                    operation,
+                    retry = attempt + 1,
+                    delay_ms = delay,
+                    "Media database busy"
+                );
+
+                std::thread::sleep(Duration::from_millis(delay));
+            }
+
+            result => return result,
+        }
+    }
+
+    let result = action();
+
+    if let Err(err) = &result {
+        tracing::error!(
+            operation,
+            error = %err,
+            "Media database operation failed after retries"
+        );
+    }
+
+    result
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrackRequest {
     pub id: i64,
@@ -207,6 +243,18 @@ impl Database {
     }
 
     pub fn claim_pending_request(&mut self) -> Result<Option<TrackRequest>> {
+        let pending: bool = self.connection.query_row(
+            "SELECT EXISTS(
+                SELECT 1 FROM requests WHERE status = 'pending'
+            )",
+            [],
+            |row| row.get(0),
+        )?;
+
+        if !pending {
+            return Ok(None)
+        }
+
         let transaction =
             self.connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
 
@@ -1364,6 +1412,74 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn busy_error() -> rusqlite::Error {
+        rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_BUSY), None)
+    }
+
+    #[test]
+    fn media_database_returns_success_without_retry() {
+        let mut attempts = 0;
+
+        let result = retry_busy("test_success", || {
+            attempts += 1;
+
+            Ok(42)
+        });
+
+        assert_eq!(result.unwrap(), 42);
+        assert_eq!(attempts, 1);
+    }
+
+    #[test]
+    fn media_database_recovers_after_temporary_contention() {
+        let mut attempts = 0;
+
+        let result = retry_busy("test_contention", || {
+            attempts += 1;
+
+            if attempts < 3 {
+                return Err(busy_error())
+            }
+
+            Ok(42)
+        });
+
+        assert_eq!(result.unwrap(), 42);
+        assert_eq!(attempts, 3);
+    }
+
+    #[test]
+    fn media_database_limits_persistent_contention() {
+        let mut attempts = 0;
+
+        let result: Result<()> = retry_busy("test_persistent", || {
+            attempts += 1;
+
+            Err(busy_error())
+        });
+
+        assert_eq!(attempts, MEDIA_RETRY_DELAYS_MS.len() + 1);
+
+        assert_eq!(
+            result.unwrap_err().sqlite_error_code(),
+            Some(rusqlite::ErrorCode::DatabaseBusy),
+        );
+    }
+
+    #[test]
+    fn media_database_propagates_unrelated_errors() {
+        let mut attempts = 0;
+
+        let result: Result<()> = retry_busy("test_invalid_query", || {
+            attempts += 1;
+
+            Err(rusqlite::Error::InvalidQuery)
+        });
+
+        assert!(matches!(result, Err(rusqlite::Error::InvalidQuery)));
+        assert_eq!(attempts, 1);
+    }
 
     #[test]
     fn initializes_schema() {

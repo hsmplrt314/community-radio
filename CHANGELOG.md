@@ -1,5 +1,15 @@
 # Source history
 
+## 2026-12-17 · Android playback and station reliability
+
+[Integrated source at 7dd0f9bef13fa2883396f312c75d3fcc44547a02](https://codeberg.org/shayan13g/darkfi/src/commit/7dd0f9bef13fa2883396f312c75d3fcc44547a02)
+
+- Enable the optional player with `make android RADIO=1`. The Android build stages the playback service and activity bridge separately.
+- Android media controls expose live mute, resume and stop. The player uses updated typography and a triangle visualizer.
+- The station supports HEAD on /radio.ogg and provides a curl-to-MPV command for Tor listeners.
+- Media workers retry busy database operations within a fixed limit. Startup recovers interrupted resolutions.
+- Station validation recorded 700 passing tests and two skipped native fixture tests. The Radio-enabled APK passed device acceptance on Android 13. The standard build was checked by dry run only. Independent host testing and long-duration reliability testing remain open.
+
 ## 2026-12-16 · Source distribution
 
 Pinned DarkFi revision: [059899c9033df60039772edb7c61c23f9f905eb5](https://codeberg.org/shayan13g/darkfi/src/commit/059899c9033df60039772edb7c61c23f9f905eb5).

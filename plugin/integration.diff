@@ -54,6 +54,54 @@ index d0ed6348de44f18ff037946cef008682a106b5b6..e33d4722e77529c61539a74e5018d2b5
  enable-plugins = ["enable-plugin-darkirc", "enable-plugin-fud", "enable-plugin-drk"]
  
  # Main app schema layout
+diff --git a/bin/app/Makefile b/bin/app/Makefile
+index 5cd9542a8e4423da4ca0eb5d31db1448510088b8..87c306848144b0b8022d4764efda3a4d76c7c272 100644
+--- a/bin/app/Makefile
++++ b/bin/app/Makefile
+@@ -28,6 +28,12 @@ SRC = \
+ RELEASE_FEATURES = --features=schema-app,enable-filelog,enable-plugin-darkirc,enable-plugin-drk
+ DEBUG_FEATURES = --features=schema-app,enable-filelog,enable-plugin-darkirc,enable-plugin-drk
+ 
++ANDROID_FEATURES = $(RELEASE_FEATURES)
++
++ifeq ($(RADIO),1)
++ANDROID_FEATURES = $(RELEASE_FEATURES),enable-plugin-radio
++endif
++
+ #DEV_FEATURES = --features=enable-filelog,enable-netdebug,emulate-android
+ #DEV_FEATURES = --features=enable-filelog,enable-netdebug,enable-plugins
+ DEV_FEATURES = --features=schema-app,enable-filelog,enable-netdebug,enable-plugin-darkirc,enable-plugin-drk
+@@ -46,8 +52,12 @@ win64-msvc: $(SRC) $(PROOFS_BIN) fonts assets/forest_1920x1080.ivf
+ 	PATH="$(shell pwd)/release/win:$$PATH" $(CARGO) xwin build --no-default-features --release --target x86_64-pc-windows-msvc $(RELEASE_FEATURES)
+ 	-mv target/x86_64-pc-windows-msvc/release/darkfi-app.exe .
+ android: $(SRC) $(PROOFS_BIN) fonts assets/forest_720x1280.mp4
+-	podman run -v $(shell pwd)/../../:/root/darkfi -w /root/darkfi/bin/app/ -t apk cargo quad-apk build --no-default-features --release $(RELEASE_FEATURES)
+-	-mv $(RELEASE_APK) darkfi-app.apk
++ifneq ($(or $(findstring enable-plugin-radio,$(ANDROID_FEATURES)),$(findstring --all-features,$(ANDROID_FEATURES))),)
++	sh src/plugin/radio/build-android.sh $(ANDROID_FEATURES)
++else
++	podman run --rm -v "$(CURDIR)/../..:/root/darkfi" -w /root/darkfi/bin/app -t apk cargo quad-apk build --no-default-features --release $(ANDROID_FEATURES)
++	mv $(RELEASE_APK) darkfi-app.apk
++endif
+ 
+ build-release: $(SRC) $(PROOFS_BIN) fonts assets/forest_1920x1080.ivf
+ 	$(CARGO) build --no-default-features --release $(RELEASE_FEATURES)
+diff --git a/bin/app/src/android/mod.rs b/bin/app/src/android/mod.rs
+index 7f7271fe30d98c5239486138a176fbc268e7f270..3ae9734c33f15d8bdb94ab81face2b7f9a4dc9d1 100644
+--- a/bin/app/src/android/mod.rs
++++ b/bin/app/src/android/mod.rs
+@@ -58,6 +58,11 @@ macro_rules! call_mainactivity_bool_method {
+     }};
+ }
+ 
++#[cfg(feature = "enable-plugin-radio")]
++pub fn start_radio_playback(session: i32) -> bool {
++    call_mainactivity_int_method!("startRadioPlayback", "(I)I", session) == 1
++}
++
+ pub fn get_appdata_path() -> PathBuf {
+     call_mainactivity_str_method!("getAppDataPath").into()
+ }
 diff --git a/bin/app/src/app/mod.rs b/bin/app/src/app/mod.rs
 index ccd421bd528e83b0c1b6a8866533e63cceefab56..73db67a1637fa934fabb5887f130d12b9610b797 100644
 --- a/bin/app/src/app/mod.rs
@@ -93,7 +141,7 @@ index ccd421bd528e83b0c1b6a8866533e63cceefab56..73db67a1637fa934fabb5887f130d12b
          match window_node.pimpl() {
              Pimpl::Window(win) => win.stop(),
 diff --git a/bin/app/src/app/schema/mod.rs b/bin/app/src/app/schema/mod.rs
-index cbc3efb77f8252e46b0e97abba346d02992a9fcf..cbede04652cb93585ba5a3f21260b684e9e6d7af 100644
+index cbc3efb77f8252e46b0e97abba346d02992a9fcf..8b246ef22e320a2be37adc79421030f75db2a7b4 100644
 --- a/bin/app/src/app/schema/mod.rs
 +++ b/bin/app/src/app/schema/mod.rs
 @@ -41,6 +41,8 @@ use crate::{
@@ -105,7 +153,28 @@ index cbc3efb77f8252e46b0e97abba346d02992a9fcf..cbede04652cb93585ba5a3f21260b684
  pub mod settings;
  pub mod test;
  pub mod test_chatview;
-@@ -2044,8 +2046,15 @@ pub async fn make(
+@@ -942,11 +944,20 @@ pub async fn make(
+     let ex = app.ex.clone();
+     let (slot, recvr) = Slot::new("about_clicked");
+     node.register("click", slot).unwrap();
++
++    #[cfg(all(target_os = "android", feature = "enable-plugin-radio"))]
++    let exit_radio = app.radio.clone();
++
+     let listen_click = ex.spawn(async move {
+         while recvr.recv().await.is_ok() {
+             i!("clicked exit");
++
++            #[cfg(all(target_os = "android", feature = "enable-plugin-radio"))]
++            exit_radio.stop();
++
+             #[cfg(target_os = "android")]
+             crate::android::exit_app();
++
+             #[cfg(not(target_os = "android"))]
+             miniquad::window::request_quit();
+         }
+@@ -2044,8 +2055,15 @@ pub async fn make(
  
      settings::make(app, content.clone(), i18n_fish).await;
  
@@ -164,3 +233,79 @@ index a8cb4c99a84a4c5aca5d101197fc36605d7dd5e9..b54aeddf3a54f10ab5d38c9473c71bdb
  }
  
  static MASTER_VOLUME: atomic::AtomicU32 = atomic::AtomicU32::new(100);
+diff --git a/bin/app/src/text/mod.rs b/bin/app/src/text/mod.rs
+index 514a7b8286b523bd42272e96306e72bab790db97..dd2c7f23d38984ef8a088314371f64c09c751ee2 100644
+--- a/bin/app/src/text/mod.rs
++++ b/bin/app/src/text/mod.rs
+@@ -66,6 +66,10 @@ use crate::mesh::Color;
+ pub mod atlas;
+ mod editor;
+ pub use editor::Editor;
++
++#[cfg(feature = "enable-plugin-radio")]
++pub mod radio;
++
+ mod render;
+ #[cfg(not(target_os = "android"))]
+ pub use render::render_raw_layout;
+diff --git a/bin/app/src/ui/text.rs b/bin/app/src/ui/text.rs
+index e08a838133c2a19e78d82912a803db96ac429fc9..4647229353e23414852597f409fa3b93a0a9d958 100644
+--- a/bin/app/src/ui/text.rs
++++ b/bin/app/src/ui/text.rs
+@@ -39,8 +39,11 @@ use super::{DrawUpdate, OnModify, RedrawTrigger, UIObject};
+ 
+ pub type TextPtr = Arc<Text>;
+ 
++pub type LayoutFn = fn(&str, crate::mesh::Color, f32, f32, f32, f32, f32) -> text::TextLayout;
++
+ pub struct Text {
+     node: SceneNodeWeak,
++    layout_fn: Option<LayoutFn>,
+     renderer: Renderer,
+     i18n_fish: I18nBabelFish,
+     redraw: RedrawTrigger,
+@@ -76,6 +79,17 @@ impl Text {
+         renderer: Renderer,
+         i18n_fish: I18nBabelFish,
+         redraw: RedrawTrigger,
++    ) -> Pimpl {
++        Self::new_with_layout(node, window_scale, renderer, i18n_fish, redraw, None).await
++    }
++
++    pub async fn new_with_layout(
++        node: SceneNodeWeak,
++        window_scale: PropertyFloat32,
++        renderer: Renderer,
++        i18n_fish: I18nBabelFish,
++        redraw: RedrawTrigger,
++        layout_fn: Option<LayoutFn>,
+     ) -> Pimpl {
+         let node_ref = &node.upgrade().unwrap();
+         let rect = PropertyRect::wrap(node_ref, Role::Internal, "rect").unwrap();
+@@ -98,6 +112,7 @@ impl Text {
+ 
+         let self_ = Arc::new(Self {
+             node,
++            layout_fn,
+             renderer,
+             i18n_fish,
+             redraw,
+@@ -158,6 +173,18 @@ impl Text {
+             text
+         };
+ 
++        if let Some(layout_fn) = self.layout_fn {
++            return layout_fn(
++                &text,
++                text_color,
++                font_size,
++                lineheight,
++                letter_spacing,
++                window_scale,
++                width,
++            )
++        }
++
+         text::make_layout2(
+             &text,
+             text_color,

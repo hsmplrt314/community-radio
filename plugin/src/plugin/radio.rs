@@ -19,6 +19,9 @@ use smol::{channel, future, Executor, Timer};
 use tracing::{info, warn};
 use url::Url;
 
+#[cfg(target_os = "android")]
+mod android;
+
 mod metadata;
 pub mod stations;
 mod visualizer;
@@ -481,6 +484,16 @@ pub struct RadioController {
 
 struct RadioState {
     shutdown: Option<channel::Sender<()>>,
+
+    #[cfg(target_os = "android")]
+    android_session: i32,
+
+    #[cfg(target_os = "android")]
+    android_ready: Option<std::sync::mpsc::SyncSender<()>>,
+
+    #[cfg(target_os = "android")]
+    android_focus_gain: f32,
+
     volume: f32,
     muted: bool,
     active: bool,
@@ -497,6 +510,16 @@ impl RadioController {
         Self {
             state: Arc::new(parking_lot::Mutex::new(RadioState {
                 shutdown: None,
+
+                #[cfg(target_os = "android")]
+                android_session: 0,
+
+                #[cfg(target_os = "android")]
+                android_ready: None,
+
+                #[cfg(target_os = "android")]
+                android_focus_gain: 1.,
+
                 volume: 0.5,
                 muted: false,
                 active: false,
@@ -573,6 +596,37 @@ impl RadioController {
         Some(current)
     }
 
+    #[cfg(target_os = "android")]
+    pub(crate) fn android_metadata(&self, session: i32) -> String {
+        let (playback, muted) = {
+            let state = self.state.lock();
+
+            if !state.active || state.android_session != session {
+                return String::new()
+            }
+
+            (state.playback, state.muted)
+        };
+
+        let metadata = self.now_playing();
+
+        let station = metadata
+            .as_ref()
+            .map(|value| value.station.as_str())
+            .filter(|value| !value.is_empty())
+            .unwrap_or("DarkFi Community Radio");
+
+        let title = metadata
+            .as_ref()
+            .map(|value| value.title.as_str())
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| playback.label());
+
+        let artist = metadata.as_ref().map(|value| value.artist.as_str()).unwrap_or_default();
+
+        format!("{}\t{}\t{}\t{}\t{}", station, title, artist, playback.label(), u8::from(muted),)
+    }
+
     pub fn listening_duration(&self) -> Duration {
         self.state.lock().playing_since.map(|started| started.elapsed()).unwrap_or_default()
     }
@@ -605,8 +659,74 @@ impl RadioController {
         state.muted = !state.muted;
     }
 
+    #[cfg(target_os = "android")]
+    pub(crate) fn android_command(&self, session: i32, command: i32) -> bool {
+        let mut state = self.state.lock();
+
+        if !state.active || session <= 0 || state.android_session != session {
+            return false
+        }
+
+        if state.playback == PlaybackState::Stopping && command != 2 {
+            return false
+        }
+
+        match command {
+            0 => true,
+
+            1 => match state.android_ready.take() {
+                Some(sender) => sender.try_send(()).is_ok(),
+                None => false,
+            },
+
+            2 => {
+                state.android_ready = None;
+
+                if let Some(shutdown) = state.shutdown.as_ref() {
+                    shutdown.close();
+                }
+
+                state.playback = PlaybackState::Stopping;
+
+                true
+            }
+
+            3 => {
+                state.android_focus_gain = 1.;
+                true
+            }
+
+            4 => {
+                state.android_focus_gain = 0.;
+                true
+            }
+
+            5 => {
+                state.android_focus_gain = 0.25;
+                true
+            }
+
+            6 => {
+                state.muted = true;
+                true
+            }
+
+            7 => {
+                state.muted = false;
+                true
+            }
+
+            _ => false,
+        }
+    }
+
     pub fn stop(&self) {
         let mut state = self.state.lock();
+
+        #[cfg(target_os = "android")]
+        {
+            state.android_ready = None;
+        }
 
         if let Some(shutdown) = state.shutdown.as_ref() {
             shutdown.close();
@@ -629,11 +749,32 @@ impl RadioController {
 
         let shared = self.state.clone();
 
+        #[cfg(target_os = "android")]
+        let (ready_sender, ready_receiver) = std::sync::mpsc::sync_channel::<()>(1);
+
+        #[cfg(target_os = "android")]
+        let session = state.android_session.checked_add(1).unwrap_or(1);
+
         thread::Builder::new().name("radio-playback".into()).spawn(move || {
-            let result = playback_worker(executor, endpoint, datastore, receiver.clone(), &shared);
+            let result: RadioResult<()> = (|| {
+                #[cfg(target_os = "android")]
+                {
+                    ready_receiver
+                        .recv_timeout(Duration::from_secs(10))
+                        .map_err(|_| io::Error::other("Android playback service unavailable"))?;
+                }
+
+                if receiver.is_closed() {
+                    return Ok(())
+                }
+
+                playback_worker(executor, endpoint, datastore, receiver.clone(), &shared)
+            })();
 
             if let Err(err) = &result {
-                warn!("Radio playback stopped: {err}");
+                if !receiver.is_closed() {
+                    warn!("Radio playback stopped: {err}");
+                }
             }
 
             let mut state = shared.lock();
@@ -649,6 +790,11 @@ impl RadioController {
             state.meter = Arc::new(AudioMeter::new());
             state.format = None;
             state.playing_since = None;
+
+            #[cfg(target_os = "android")]
+            {
+                state.android_ready = None;
+            }
         })?;
 
         state.shutdown = Some(shutdown);
@@ -657,6 +803,21 @@ impl RadioController {
         state.meter = Arc::new(AudioMeter::new());
         state.format = None;
         state.playing_since = None;
+
+        #[cfg(target_os = "android")]
+        {
+            state.android_session = session;
+            state.android_ready = Some(ready_sender);
+            state.android_focus_gain = 1.;
+
+            drop(state);
+
+            if !crate::android::start_radio_playback(session) {
+                self.android_command(session, 2);
+
+                return Err("Could not start Android playback service".into())
+            }
+        }
 
         Ok(())
     }
@@ -742,10 +903,16 @@ fn playback_worker(
                 let volume = {
                     let state = state.lock();
 
+                    #[cfg(target_os = "android")]
+                    let focus_gain = state.android_focus_gain;
+
+                    #[cfg(not(target_os = "android"))]
+                    let focus_gain = 1.;
+
                     if state.muted {
                         0.
                     } else {
-                        state.volume
+                        state.volume * focus_gain
                     }
                 };
 

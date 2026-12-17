@@ -22,40 +22,37 @@ For a station alone, continue to the [station build](build.md#station). For the 
 
 ## Player and interface
 
-Copy the following new paths from community-radio/plugin/ into darkfi/bin/app/ with the same relative names. Preserve the existing src directories and their other contents.
+Copy `plugin/radio-android.toml` to `darkfi/bin/app/radio-android.toml`. Merge the contents of `plugin/src/` into `darkfi/bin/app/src/`, preserving relative paths and existing files. Include the entire Radio font directory, activity fragment, build helper, Android service, native bridge, text layout, player and station UI. The build helper runs through sh.
 
-- src/plugin/radio.rs
-- src/plugin/radio/ including metadata.rs, stations.rs and visualizer.rs
-- src/app/schema/radio.rs
-- src/app/schema/radio/ including stations.rs
+Open [integration.diff](../plugin/integration.diff) in a text editor. Apply each hunk manually in the indicated file under `darkfi/bin/app/`. Use context lines to locate changes. Remove the lines marked with a minus and insert those marked with a plus, omitting the markers. Keep tabs in Makefile recipes. The diff covers these shared files.
 
-Open [integration.diff](../plugin/integration.diff) in a text editor. Each diff header gives the exact destination relative to darkfi/. Each @@ header gives the line range in the base and the integrated version. Use the unchanged context to locate each edit. Remove lines prefixed with a minus and insert lines prefixed with a plus, omitting the marker. Skip the file headers. Review all six files inside bin/app/.
+- Cargo.toml and Cargo.lock
+- Makefile
+- src/android/mod.rs
+- src/app/mod.rs and src/app/schema/mod.rs
+- src/plugin/mod.rs
+- src/sfx.rs
+- src/text/mod.rs and src/ui/text.rs
 
-| File | Integration change to review |
-| --- | --- |
-| Cargo.toml | Plugin feature and dependencies |
-| Cargo.lock | Matching dependency records |
-| src/plugin/mod.rs | Plugin registration |
-| src/app/mod.rs | App integration |
-| src/app/schema/mod.rs | Radio screen integration |
-| src/sfx.rs | Android audio initialization |
+Keep the original MainActivity.java, ForegroundService.java and quad.toml. The Radio build stages its own Android configuration.
 
 ## Verify the source
 
-From the parent directory, compare the files against the integrated revision. This reads the working files, including newly copied files, without staging them. An empty diff and the final confirmation indicate a match. On a different base review conflicts manually.
+Before building, run this from the parent directory. It compares every distributed file and shared integration path with the pinned implementation, including new files outside the Git index.
 
 ```sh
 (
-    set -e
+    set -eu
     radio=$(awk '$1=="radio" {print $2}' community-radio/REVISIONS.txt)
-    git -C darkfi diff --exit-code "$radio" -- bin/app/Cargo.toml bin/app/Cargo.lock bin/app/src/app/mod.rs bin/app/src/app/schema/mod.rs bin/app/src/plugin/mod.rs bin/app/src/sfx.rs
-    for f in src/plugin/radio.rs src/plugin/radio/metadata.rs src/plugin/radio/stations.rs src/plugin/radio/visualizer.rs src/app/schema/radio.rs src/app/schema/radio/stations.rs
-    do
-        git -C darkfi show "$radio:bin/app/$f" | cmp - "darkfi/bin/app/$f"
+    git -C darkfi cat-file -e "$radio^{commit}"
+    git -C darkfi diff --exit-code "$radio" -- bin/app/Cargo.toml bin/app/Cargo.lock bin/app/Makefile bin/app/src/android/mod.rs bin/app/src/app/mod.rs bin/app/src/app/schema/mod.rs bin/app/src/plugin/mod.rs bin/app/src/sfx.rs bin/app/src/text/mod.rs bin/app/src/ui/text.rs
+    git -C darkfi ls-tree -r --name-only "$radio" -- bin/community-radio bin/app/src/plugin/radio bin/app/src/plugin/radio.rs bin/app/src/app/schema/radio bin/app/src/app/schema/radio.rs bin/app/src/text/radio.rs bin/app/radio-android.toml |
+    while IFS= read -r f; do
+        test "$(git -C darkfi rev-parse "$radio:$f")" = "$(git hash-object "darkfi/$f")" || exit 1
     done
-    diff -qr community-radio/station darkfi/bin/community-radio
+    test -x darkfi/bin/community-radio/contrib/landlock/community-radio-landlock
     echo "Radio source comparison passed"
 )
 ```
 
-Continue to the [Android build](build.md#android-player). After installation check station editing, native playback, track updates and audio after reopening the player.
+Continue to the [Android build](build.md#android-player). Test station editing, metadata, screen-off playback and notification controls.

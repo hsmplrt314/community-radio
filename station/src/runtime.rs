@@ -52,6 +52,12 @@ pub async fn run(config: Config) -> Result<(), Box<dyn std::error::Error>> {
         let mut database = Database::open(&database_path)?;
         let cache = AudioCache::open(&cache_path, cache_capacity)?;
 
+        let recovered = database.recover_interrupted_resolutions()?;
+
+        if recovered > 0 {
+            info!(requests = recovered, "Recovered interrupted media resolutions");
+        }
+
         database.recover_interrupted_playback()?;
 
         community_radio::library::Library::reconcile(&database, &cache)?;

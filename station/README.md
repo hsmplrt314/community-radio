@@ -15,6 +15,37 @@ Community Radio is a station for DarkIRC communities and an optional player in t
 | Understand native track metadata | [Protocol](docs/protocol.md) |
 | Prepare a source release | [Release checklist](docs/release.md) |
 
+## Optional DarkFi application plugin
+
+Community Radio integrates into the existing DarkFi application.
+
+From the full DarkFi checkout, build the Android application with Radio enabled.
+
+```sh
+cd bin/app
+make android RADIO=1
+```
+
+The standard Android build remains available through `make android`.
+
+The Radio plugin includes native Tor playback, synchronized track information, saved stations, volume and mute controls, an audio-responsive visualizer and Android media controls.
+
+Listeners can use an existing station without operating their own server.
+
+See the [Android build guide](docs/android.md) and [listener guide](docs/listener.md) for installation and playback instructions.
+
+## Listen from a terminal
+
+Ask the station bot for `!listen mpv` to obtain a ready-to-use command.
+
+With curl, MPV and a local Tor SOCKS proxy, replace the example hostname and run
+
+```sh
+curl -fsS --socks5-hostname 127.0.0.1:9050 \
+    'http://hostname.onion/radio.ogg' |
+    mpv --no-video --no-ytdl -
+```
+
 ## Build a station on Linux
 
 Use a full DarkFi checkout containing this directory. Cargo resolves the DarkFi library at the repository root and the serial crate under src/serial. Copying bin/community-radio alone omits both dependencies.

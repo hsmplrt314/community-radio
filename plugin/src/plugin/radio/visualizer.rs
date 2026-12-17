@@ -3,45 +3,25 @@ use std::{
     sync::atomic::{AtomicU32, Ordering},
 };
 
-const WAVE_POINTS: usize = 64;
 const BANDS: usize = 4;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct VisualizerFrame {
-    pub left: [f32; WAVE_POINTS],
-    pub right: [f32; WAVE_POINTS],
     pub bands: [f32; BANDS],
-}
-
-impl Default for VisualizerFrame {
-    fn default() -> Self {
-        Self { left: [0.; WAVE_POINTS], right: [0.; WAVE_POINTS], bands: [0.; BANDS] }
-    }
 }
 
 pub(super) struct AudioMeter {
     sequence: AtomicU32,
-    waves: [[AtomicU32; WAVE_POINTS]; 2],
     bands: [AtomicU32; BANDS],
 }
 
 impl AudioMeter {
     pub(super) fn new() -> Self {
-        Self {
-            sequence: AtomicU32::new(0),
-            waves: std::array::from_fn(|_| std::array::from_fn(|_| AtomicU32::new(0))),
-            bands: std::array::from_fn(|_| AtomicU32::new(0)),
-        }
+        Self { sequence: AtomicU32::new(0), bands: std::array::from_fn(|_| AtomicU32::new(0)) }
     }
 
     pub(super) fn publish(&self, frame: VisualizerFrame) {
         self.sequence.fetch_add(1, Ordering::SeqCst);
-
-        for (channel, samples) in [frame.left, frame.right].iter().enumerate() {
-            for (target, sample) in self.waves[channel].iter().zip(samples) {
-                target.store(sample.to_bits(), Ordering::SeqCst);
-            }
-        }
 
         for (target, level) in self.bands.iter().zip(frame.bands) {
             target.store(level.to_bits(), Ordering::SeqCst);
@@ -63,14 +43,6 @@ impl AudioMeter {
             }
 
             let frame = VisualizerFrame {
-                left: std::array::from_fn(|index| {
-                    f32::from_bits(self.waves[0][index].load(Ordering::SeqCst))
-                }),
-
-                right: std::array::from_fn(|index| {
-                    f32::from_bits(self.waves[1][index].load(Ordering::SeqCst))
-                }),
-
                 bands: std::array::from_fn(|index| {
                     f32::from_bits(self.bands[index].load(Ordering::SeqCst))
                 }),
@@ -203,7 +175,6 @@ impl AudioAnalyzer {
         }
 
         let right_channel = usize::from(channels > 1);
-        let mut output = VisualizerFrame::default();
         let mut energy = [0.; BANDS];
 
         for frame in samples.chunks_exact(channels) {
@@ -218,14 +189,6 @@ impl AudioAnalyzer {
             }
         }
 
-        for index in 0..WAVE_POINTS {
-            let position = index * (frames - 1) / (WAVE_POINTS - 1);
-
-            output.left[index] = clean_sample(samples[position * channels]);
-
-            output.right[index] = clean_sample(samples[position * channels + right_channel]);
-        }
-
         let elapsed = frames as f32 / self.sample_rate;
 
         for (index, value) in energy.into_iter().enumerate() {
@@ -237,11 +200,9 @@ impl AudioAnalyzer {
             let response = 1. - (-elapsed / time).exp();
 
             self.smoothed[index] += (target - self.smoothed[index]) * response;
-
-            output.bands[index] = self.smoothed[index];
         }
 
-        output
+        VisualizerFrame { bands: self.smoothed }
     }
 }
 
@@ -303,12 +264,65 @@ mod tests {
     }
 
     #[test]
-    fn preserves_independent_stereo_channels() {
-        let mut analyzer = AudioAnalyzer::new(48000);
-        let frame = analyzer.analyze(&[0.25, -0.5, 0.25, -0.5], 2);
+    fn both_channels_contribute_to_frequency_analysis() {
+        let mut left = AudioAnalyzer::new(48_000);
+        let mut right = AudioAnalyzer::new(48_000);
 
-        assert_eq!(frame.left, [0.25; WAVE_POINTS]);
-        assert_eq!(frame.right, [-0.5; WAVE_POINTS]);
+        let mut left_samples = Vec::with_capacity(2048);
+        let mut right_samples = Vec::with_capacity(2048);
+
+        for index in 0..1024 {
+            let sample = (TAU * 1000. * index as f32 / 48_000.).sin() * 0.4;
+
+            left_samples.extend([sample, 0.]);
+            right_samples.extend([0., sample]);
+        }
+
+        let left_frame = left.analyze(&left_samples, 2);
+        let right_frame = right.analyze(&right_samples, 2);
+
+        assert!(left_frame.bands[2] > 0.);
+        assert!(right_frame.bands[2] > 0.);
+
+        for (a, b) in left_frame.bands.into_iter().zip(right_frame.bands) {
+            assert!((a - b).abs() < 0.00001);
+        }
+    }
+
+    #[test]
+    fn reset_clears_frequency_history() {
+        let mut analyzer = AudioAnalyzer::new(48_000);
+
+        let samples: Vec<f32> =
+            (0..2048).map(|index| (TAU * 1000. * index as f32 / 48_000.).sin() * 0.4).collect();
+
+        let active = analyzer.analyze(&samples, 1);
+
+        assert!(active.bands[2] > 0.);
+
+        analyzer.reset();
+
+        let silence = analyzer.analyze(&[0.; 2048], 1);
+
+        assert_eq!(silence, VisualizerFrame::default());
+    }
+
+    #[test]
+    fn invalid_samples_produce_finite_levels() {
+        let mut analyzer = AudioAnalyzer::new(48_000);
+
+        let samples = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.];
+
+        let frame = analyzer.analyze(&samples, 2);
+
+        for level in frame.bands {
+            assert!(level.is_finite());
+            assert!((0. ..=1.).contains(&level));
+        }
+
+        assert_eq!(analyzer.analyze(&[], 2), VisualizerFrame::default(),);
+
+        assert_eq!(analyzer.analyze(&samples, 0), VisualizerFrame::default(),);
     }
 
     #[test]

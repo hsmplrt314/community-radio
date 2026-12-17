@@ -17,19 +17,58 @@ podman image inspect apk --format '{{.Id}}'
 
 If the image is missing, review the Dockerfile in this directory and build the image here with `podman build -t apk -f Dockerfile .`. For later builds use the same reviewed image or follow the Android setup instructions for the chosen revision.
 
-Build from bin/app in a clean checkout. If an APK from a previous build exists, preserve it elsewhere first. The Makefile can ignore a failed final move, so verify that a new file was created.
+## Enable Community Radio
+
+From bin/app, build the standard DarkFi Android application with the optional Radio plugin enabled.
 
 ```sh
-(
-    set -e
-    test ! -e darkfi-app.apk
-    make android RELEASE_FEATURES="--features=schema-app,enable-filelog,enable-plugin-darkirc,enable-plugin-drk,enable-plugin-radio"
-    test -s darkfi-app.apk
-    sha256sum darkfi-app.apk
-)
+make android RADIO=1
 ```
 
-The feature list retains the main schema, file logging, DarkIRC and DRK. The final feature enables Radio. For the ordinary Android build without Radio, use the Makefile defaults.
+The resulting application is darkfi-app.apk. It retains the standard Android release features, including the main application schema, file logging, DarkIRC and DRK.
+
+### Standard build without Radio
+
+If you want the standard DarkFi application without Community Radio, run the following command instead.
+
+```sh
+make android
+```
+
+Choose one build configuration. Both commands produce `darkfi-app.apk` and use the existing `darkfi.darkfi_app` package identity. Running another build replaces the previous APK.
+
+The Radio-enabled build prepares temporary Android configuration, registers the playback service and includes the Radio activity bridge. The original Java sources and quad.toml remain unchanged.
+
+The build helper removes its temporary packaging directory when it exits. Cargo compilation artifacts remain available for subsequent builds.
+
+The following files implement Android integration. Paths are relative to `bin/app/`.
+
+| File | Purpose |
+| --- | --- |
+| `src/plugin/radio/RadioService.java` | Foreground media playback, audio focus and notification controls |
+| `src/plugin/radio/MainActivity.inc` | Activity bridge included during Radio-enabled builds |
+| `src/plugin/radio/android.rs` | Native playback commands and metadata exchange |
+| `radio-android.toml` | Additional Android service and permission declarations |
+| `src/plugin/radio/build-android.sh` | Isolated Android packaging |
+
+The Radio-enabled application declares foreground media playback and notification permissions. The playback service is private to the application.
+
+## Verify the application
+
+After a successful build, check the resulting file.
+
+```sh
+test -s darkfi-app.apk
+sha256sum darkfi-app.apk
+```
+
+When Android SDK Build Tools are available, verify the APK signature.
+
+```sh
+apksigner verify --verbose --print-certs darkfi-app.apk
+```
+
+A successful build produces one DarkFi application containing the selected plugins. Community Radio requires no separate Android installation.
 
 ## Choose a signing identity before first install
 
@@ -63,12 +102,21 @@ adb shell pm path darkfi.darkfi_app
 
 If an existing copy has a different signer, stop. Use a separate test device or the original signing identity. Avoid the Makefile's install-apk and apk targets for upgrades because the install recipe invokes uninstall. Uninstalling can erase app data, including saved stations.
 
-For a fresh installation or a compatible update of the personally signed copy above, run
+For a fresh installation or compatible update using the APK produced by the build, run
+
+```sh
+adb install -r darkfi-app.apk
+```
+
+If you created a personally signed copy using the optional signing procedure above, install that copy instead.
 
 ```sh
 adb install -r darkfi-app-local.apk
 ```
 
+Choose the command corresponding to your signing method. For subsequent updates, retain the signing identity used for the original installation.
 For an update, keep the package ID and signing identity consistent and use a version code at least as high as the installed version. If Android reports INSTALL_FAILED_UPDATE_INCOMPATIBLE, check the signing certificates before doing anything else. See [Android update requirements](https://developer.android.com/google/play/app-updates).
 
-Open Radio and follow the [listener guide](listener.md). After an upgrade, check that existing stations remain available and audio resumes.
+Open Radio and follow the [listener guide](listener.md). After a compatible upgrade, verify that saved stations remain available and that playback starts successfully.
+
+The Radio plugin runs inside DarkFi. A separate station process is required only when operating your own station.

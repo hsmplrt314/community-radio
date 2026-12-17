@@ -1193,21 +1193,14 @@
         const streamUrl = new URL("/radio.ogg", location.origin).href;
         const onion = location.hostname.endsWith(".onion");
 
-        const proxy = onion
-            ? "http_proxy=socks5h://127.0.0.1:9050 "
-            : "";
+        const mpvCommand = onion
+            ? `curl -fsS --socks5-hostname 127.0.0.1:9050 ` +
+              `'${streamUrl}' | mpv --no-video --no-ytdl -`
+            : `mpv --no-video --no-ytdl '${streamUrl}'`;
 
-        const transport = onion ? "torsocks " : "";
-
-        const mpvCommand =
-            `${proxy}mpv --no-video --no-ytdl ` +
-            `--cache=yes --cache-secs=20 ` +
-            `--demuxer-readahead-secs=20 ` +
-            `--cache-pause=yes --cache-pause-initial=yes ` +
-            `--cache-pause-wait=10 '${streamUrl}'`;
-
-        const ffplayCommand =
-            `${transport}ffplay -nodisp '${streamUrl}'`;
+        const ffplayCommand = onion
+            ? `torsocks ffplay -nodisp '${streamUrl}'`
+            : `ffplay -nodisp '${streamUrl}'`;
 
         document.getElementById("terminal-command").textContent =
             mpvCommand;

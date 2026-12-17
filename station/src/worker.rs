@@ -3,7 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 
 use crate::{
-    database::Database,
+    database::{retry_busy, Database},
     redirect::RedirectResolver,
     resolver::{MetadataPolicy, Resolver},
     source::SourcePolicy,
@@ -54,7 +54,9 @@ impl ResolutionWorker {
     }
 
     pub fn process_next(&mut self) -> Result<Outcome> {
-        let Some(request) = self.database.claim_pending_request()? else {
+        let Some(request) =
+            retry_busy("claim_pending_request", || self.database.claim_pending_request())?
+        else {
             return Ok(Outcome::Idle)
         };
 
@@ -73,7 +75,11 @@ impl ResolutionWorker {
                 Err(err) => return self.fail(request.id, &err.to_string()),
             };
 
-            if !self.database.canonicalize_resolving_request(request.id, source.as_str())? {
+            let accepted = retry_busy("canonicalize_resolving_request", || {
+                self.database.canonicalize_resolving_request(request.id, source.as_str())
+            })?;
+
+            if !accepted {
                 return Ok(Outcome::Failed(request.id))
             }
         }
@@ -94,7 +100,11 @@ impl ResolutionWorker {
 
         let timestamp = i64::try_from(timestamp).map_err(|_| WorkerError::InvalidTimestamp)?;
 
-        if !self.database.complete_resolution(request.id, &metadata, timestamp)? {
+        let completed = retry_busy("complete_resolution", || {
+            self.database.complete_resolution(request.id, &metadata, timestamp)
+        })?;
+
+        if !completed {
             return Err(WorkerError::UnexpectedState(request.id))
         }
 
@@ -102,7 +112,9 @@ impl ResolutionWorker {
     }
 
     fn fail(&self, id: i64, reason: &str) -> Result<Outcome> {
-        if !self.database.fail_resolution(id, reason)? {
+        let failed = retry_busy("fail_resolution", || self.database.fail_resolution(id, reason))?;
+
+        if !failed {
             return Err(WorkerError::UnexpectedState(id))
         }
 

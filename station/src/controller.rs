@@ -142,7 +142,7 @@ impl Controller {
             return format!(
                 "Listening options:\n\
                  !listen browser - Tor Browser\n\
-                 !listen mpv - MPV with Tor SOCKS5\n\
+                 !listen mpv - MPV through curl and Tor\n\
                  !listen ffplay - FFplay with torsocks\n\
                  !listen vlc - Experimental\n\
                  !listen native - Native DarkFi Radio\n\
@@ -189,8 +189,8 @@ impl Controller {
             "browser" => format!("Open in Tor Browser: {address}"),
 
             "mpv" => format!(
-                "http_proxy=socks5h://127.0.0.1:9050 \
-                 mpv --no-video --no-ytdl {stream}"
+                "curl -fsS --socks5-hostname 127.0.0.1:9050 \
+                 {stream} | mpv --no-video --no-ytdl -"
             ),
 
             "ffplay" => format!("torsocks ffplay -nodisp {stream}"),
@@ -784,9 +784,8 @@ mod tests {
 
         assert_eq!(
             response.body,
-            "http_proxy=socks5h://127.0.0.1:9050 \
-             mpv --no-video --no-ytdl \
-             'http://example.org/radio.ogg'"
+            "curl -fsS --socks5-hostname 127.0.0.1:9050 \
+             'http://example.org/radio.ogg' | mpv --no-video --no-ytdl -"
         );
     }
 

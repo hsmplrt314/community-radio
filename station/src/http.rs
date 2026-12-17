@@ -23,6 +23,13 @@ const GRAFFITI: &[u8] = include_bytes!("../assets/graffiti.svg");
 const PAINTER: &[u8] = include_bytes!("../assets/painter.webp");
 
 const MAX_REQUEST_SIZE: usize = 8192;
+
+const AUDIO_HEADERS: &[u8] = b"HTTP/1.0 200 OK\r\n\
+    Content-Type: audio/ogg\r\n\
+    Cache-Control: no-store\r\n\
+    X-Content-Type-Options: nosniff\r\n\
+    Connection: close\r\n\r\n";
+
 const SOCKET_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Default)]
@@ -133,7 +140,30 @@ fn serve(
     stream.set_read_timeout(Some(SOCKET_TIMEOUT))?;
     stream.set_write_timeout(Some(SOCKET_TIMEOUT))?;
 
-    let request = read_request(&mut stream)?;
+    let (head, request) = read_request(&mut stream)?;
+
+    if head {
+        if request != "/radio.ogg" {
+            return stream.write_all(
+                b"HTTP/1.1 405 Method Not Allowed\r\n\
+                  Allow: GET\r\n\
+                  Connection: close\r\n\r\n",
+            )
+        }
+
+        let hub = broadcast.lock().unwrap().hub.clone();
+        let full = hub.lock().unwrap().sync_subscriber_count() >= max_listeners;
+
+        if full {
+            return stream.write_all(
+                b"HTTP/1.1 503 Service Unavailable\r\n\
+                  Content-Type: text/plain\r\n\
+                  Connection: close\r\n\r\n",
+            )
+        }
+
+        return stream.write_all(AUDIO_HEADERS)
+    }
 
     match request.as_str() {
         "/" => respond(&mut stream, "200 OK", "text/html; charset=utf-8", HTML.as_bytes()),
@@ -227,7 +257,7 @@ fn serve_library(
     respond(stream, "200 OK", "application/json", &body)
 }
 
-fn read_request(stream: &mut TcpStream) -> io::Result<String> {
+fn read_request(stream: &mut TcpStream) -> io::Result<(bool, String)> {
     let mut request = Vec::new();
     let mut buffer = [0u8; 1];
     let started = Instant::now();
@@ -247,12 +277,14 @@ fn read_request(stream: &mut TcpStream) -> io::Result<String> {
 
             let parts: Vec<&str> = line.split_ascii_whitespace().collect();
 
-            if parts.len() != 3 || parts[0] != "GET" || !matches!(parts[2], "HTTP/1.0" | "HTTP/1.1")
+            if parts.len() != 3 ||
+                !matches!(parts[0], "GET" | "HEAD") ||
+                !matches!(parts[2], "HTTP/1.0" | "HTTP/1.1")
             {
                 return Err(io::Error::other("Invalid HTTP request"))
             }
 
-            return Ok(parts[1].to_owned())
+            return Ok((parts[0] == "HEAD", parts[1].to_owned()))
         }
     }
 
@@ -303,13 +335,7 @@ fn stream_audio(
         Err(err) => return Err(io::Error::other(err)),
     };
 
-    stream.write_all(
-        b"HTTP/1.0 200 OK\r\n\
-          Content-Type: audio/ogg\r\n\
-          Cache-Control: no-store\r\n\
-          X-Content-Type-Options: nosniff\r\n\
-          Connection: close\r\n\r\n",
-    )?;
+    stream.write_all(AUDIO_HEADERS)?;
 
     let mut listener_stream = None;
 
