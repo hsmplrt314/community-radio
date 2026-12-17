@@ -1,5 +1,51 @@
 # Build from source
 
+## Quick start
+
+Use Linux with Bash, Git, Python 3, GNU coreutils and awk. The reference build host is x86-64 Linux with Rust, Cargo, GNU Make and the native DarkFi build prerequisites. See the [pinned DarkFi checkout](https://codeberg.org/shayan13g/darkfi/src/commit/7dd0f9bef13fa2883396f312c75d3fcc44547a02) for project requirements. These helpers do not install packages.
+
+From the root of this GitHub distribution, prepare and inspect the pinned checkout with
+
+```sh
+./scripts/prepare.sh
+./scripts/verify.sh
+```
+
+Preparation clones the integrated community-radio branch once, checks out the revision from REVISIONS.txt and runs verification. Verification compares source files and the shared diff. It does not compile the app or exercise a service. Both build helpers prepare automatically. Use a Git clone to preserve executable permissions.
+
+The checkout lives under `$XDG_CACHE_HOME/darkfi-community-radio/<revision>` or `$HOME/.cache/darkfi-community-radio/<revision>`. Keep it separate from your development checkout.
+
+### Build the station
+
+```sh
+./scripts/build-station.sh
+```
+
+The helper builds both binaries with station and p2p-tor enabled. It prints their checksums and paths. Read [operator requirements](operate.md) before configuring the host.
+
+### Build Android
+
+You also need Podman, wget and the local image named apk. If the image is missing, first run prepare.sh. Review the Dockerfile under bin/app in the printed checkout. To build that image from the distribution root, run
+
+```sh
+(
+    set -eu
+    rev=$(awk '$1=="radio" {print $2}' REVISIONS.txt)
+    cd "${XDG_CACHE_HOME:-$HOME/.cache}/darkfi-community-radio/$rev/bin/app"
+    podman build -t apk -f Dockerfile .
+)
+```
+
+Then run
+
+```sh
+./scripts/build-android.sh
+```
+
+The helper invokes `make android RADIO=1` and leaves the APK in the printed checkout. It does not install the app. Move any earlier APK before another build. Review [signing and updates](../station/docs/android.md).
+
+The remaining sections describe the manual alternative. If you already built with the helpers, skip them.
+
 ## Get a matching checkout
 
 For the quickest build, use the integrated Codeberg revision. It already contains the station and player. Run this from a directory without a darkfi child folder. Linux x86-64 with Rust, Cargo and GNU Make is the reference environment. Install the DarkFi native build prerequisites for your platform.
