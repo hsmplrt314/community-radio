@@ -22,6 +22,14 @@ In a Radio-enabled DarkFi app, open **Radio → Saved Stations → Add**, paste 
 tor://tcja623ufujzadop62aophazwiijqu75qs7okamzp4jcvf47f4a6diqd.onion:19080
 ```
 
+## Android player
+
+| Playback | Saved stations | Station configuration |
+| :---: | :---: | :---: |
+| [<img src="docs/images/player.jpg" width="245" alt="DRK RADIO playing a track with a violet triangle visualizer and volume controls">](docs/images/player.jpg) | [<img src="docs/images/saved-stations.jpg" width="245" alt="Saved station list with DRK RADIO selected">](docs/images/saved-stations.jpg) | [<img src="docs/images/station-configuration.jpg" width="245" alt="Station name and native endpoint editor">](docs/images/station-configuration.jpg) |
+
+Tap a saved station to select it or hold to edit. Use the full native address above when adding a station.
+
 ## Choose the next track
 
 Join `#drk-radio` in DarkIRC. When requests run out, Auto DJ draws from the station library.
