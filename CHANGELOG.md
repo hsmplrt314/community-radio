@@ -1,5 +1,14 @@
 # Source history
 
+## Station recovery and Android playback
+
+[Integrated source at 445a710b0](https://codeberg.org/shayan13g/darkfi/src/commit/445a710b0a6438463713c5abbde7e4aaab19a7b4)
+
+- The station checks database and cache ownership before recovery. Give each instance a separate database directory and cache directory.
+- Startup reconciles missing recordings and cleans up interrupted preparation files.
+- The Android player improves playback recovery and isolates notification controls.
+- The verifier checks the complete source inventory, file contents, executable bits and shared integration diff.
+
 ## 2026-12-17 · Android playback and station reliability
 
 [Integrated source at 7dd0f9bef13fa2883396f312c75d3fcc44547a02](https://codeberg.org/shayan13g/darkfi/src/commit/7dd0f9bef13fa2883396f312c75d3fcc44547a02)

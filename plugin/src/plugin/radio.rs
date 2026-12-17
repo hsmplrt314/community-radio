@@ -40,6 +40,7 @@ const PAGE_BUFFER: usize = 32;
 const PCM_BUFFER: usize = 64;
 const PCM_BLOCK: usize = 2048;
 const RETRY_DELAY: Duration = Duration::from_secs(2);
+const DRAIN_LIMIT: Duration = Duration::from_millis(1500);
 
 pub const DEFAULT_ENDPOINT: &str =
     "tor://tcja623ufujzadop62aophazwiijqu75qs7okamzp4jcvf47f4a6diqd.onion:19080";
@@ -286,11 +287,9 @@ async fn play_connection(
 
     let received_metadata = metadata.clone();
 
-    let decoder = thread::Builder::new().name("radio-decoder".into()).spawn(move || {
-        if let Err(err) = decode_audio(page_rx, pcm_tx, format_tx) {
-            warn!("Radio decoder stopped: {err}");
-        }
-    })?;
+    let decoder = thread::Builder::new()
+        .name("radio-decoder".into())
+        .spawn(move || decode_audio(page_rx, pcm_tx, format_tx))?;
 
     let connection = channel.clone();
     let pages = page_tx.clone();
@@ -351,10 +350,22 @@ async fn play_connection(
 
         future::race(
             async {
+                let mut draining = None;
+
                 loop {
-                    if channel.is_stopped() || pcm_rx.is_closed() || player.empty() {
-                        return Ok(())
+                    if player.empty() {
+                        return Err("Radio audio output ended".into())
                     }
+
+                    // Allow queued samples to play, but never block a reconnect indefinitely.
+                    if channel.is_stopped() || pcm_rx.is_closed() {
+                        let started = draining.get_or_insert_with(Instant::now);
+
+                        if started.elapsed() >= DRAIN_LIMIT {
+                            return Err("Radio stream ended before output drained".into())
+                        }
+                    }
+
                     Timer::after(Duration::from_millis(100)).await;
                 }
             },
@@ -368,16 +379,40 @@ async fn play_connection(
     }
     .await;
 
-    page_tx.close();
-    pcm_rx.close();
+    let transport_closed = channel.is_stopped();
+    let decoder_closed = pcm_rx.is_closed();
 
     player.stop();
-
+    let received = receiver.cancel().await;
+    page_tx.close();
+    pcm_rx.close();
     channel.stop().await;
 
-    receiver.cancel().await;
+    let decoded = smol::unblock(move || decoder.join()).await;
 
-    smol::unblock(move || decoder.join()).await.ok();
+    let Ok(decoded) = decoded else {
+        return Err("Radio decoder thread panicked".into())
+    };
+
+    if shutdown.is_closed() {
+        return Ok(())
+    }
+
+    if let Some(Err(err)) = received {
+        return Err(format!("Radio receiver: {err}").into())
+    }
+
+    if let Err(err) = decoded {
+        return Err(format!("Radio decoder: {err}").into())
+    }
+
+    if transport_closed {
+        return Err("Native radio transport closed".into())
+    }
+
+    if decoder_closed {
+        return Err("Radio decoder reached end of stream".into())
+    }
 
     result
 }
@@ -394,7 +429,7 @@ async fn run(
 
     let mut settings = tor_settings(datastore);
 
-    settings.peers = vec![endpoint.clone()];
+    settings.peers = vec![endpoint];
     settings.inbound_connections = 0;
 
     let p2p = P2p::new(settings, executor).await?;
@@ -414,14 +449,20 @@ async fn run(
 
             let Some(connection) = connection else { break };
 
-            info!(%endpoint, "Connected to native radio station");
+            info!("Connected to native radio station");
 
-            if let Err(err) = play_connection(connection, player, &shutdown, state).await {
-                warn!("Native radio playback failed: {err}");
-            }
+            let started = Instant::now();
+            let outcome = play_connection(connection, player, &shutdown, state).await;
 
             if shutdown.is_closed() {
                 break
+            }
+
+            if let Err(err) = outcome {
+                warn!(
+                    connected_ms = started.elapsed().as_millis() as u64,
+                    "Native radio reconnecting: {err}"
+                );
             }
 
             update_playback_state(state, PlaybackState::Reconnecting);

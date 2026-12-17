@@ -621,6 +621,32 @@ impl Database {
         Ok(true)
     }
 
+    pub(crate) fn resolved_request_ids(&self) -> Result<Vec<i64>> {
+        let mut statement = self.connection.prepare(
+            "SELECT id FROM requests
+             WHERE status = 'resolved'
+             ORDER BY id",
+        )?;
+
+        let rows = statement.query_map([], |row| row.get(0))?;
+
+        rows.collect()
+    }
+
+    pub(crate) fn cached_recording_references(&self) -> Result<Vec<(i64, i64)>> {
+        let mut statement = self.connection.prepare(
+            "SELECT MAX(requests.id), recordings.cache_id
+             FROM recordings
+             JOIN requests ON requests.recording_id = recordings.id
+             WHERE recordings.cache_id IS NOT NULL
+             GROUP BY recordings.id, recordings.cache_id",
+        )?;
+
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+
+        rows.collect()
+    }
+
     pub fn cached_recording_candidates(&self) -> Result<Vec<i64>> {
         let mut statement = self.connection.prepare(
             "SELECT id FROM requests
@@ -710,11 +736,13 @@ impl Database {
             params![request_id],
         )?;
 
+        Self::clear_recording_votes(&transaction, request_id)?;
+
         if let Some(cache_id) = cache_id {
             cache.remove(cache_id)?;
         }
 
-        Self::clear_recording_votes(&transaction, request_id)?;
+        transaction.commit()?;
 
         Ok(())
     }
@@ -1152,6 +1180,21 @@ impl Database {
     }
 
     pub fn claim_ready_request(&mut self) -> Result<Option<TrackRequest>> {
+        // Avoid acquiring the writer lock during standby.
+        let eligible: bool = self.connection.query_row(
+            "SELECT EXISTS(
+                SELECT 1 FROM requests WHERE status = 'ready'
+            ) AND NOT EXISTS(
+                SELECT 1 FROM requests WHERE status = 'playing'
+            )",
+            [],
+            |row| row.get(0),
+        )?;
+
+        if !eligible {
+            return Ok(None)
+        }
+
         let transaction =
             self.connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
 

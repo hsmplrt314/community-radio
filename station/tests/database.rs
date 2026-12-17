@@ -40,6 +40,70 @@ impl Drop for TestDirectory {
 }
 
 #[test]
+fn refuses_second_station_before_database_recovery() {
+    let directory = TestDirectory::new();
+    let storage = directory.path.join("data");
+    let database_path = storage.join("radio.sqlite3");
+    let config_path = directory.path.join("station.toml");
+
+    fs::create_dir(&storage).unwrap();
+
+    fs::write(&config_path, include_str!("../community_radio_config.toml")).unwrap();
+
+    let database = Database::open(&database_path).unwrap();
+
+    let id = database.insert_request("https://example.org/track", "alice", 1000).unwrap();
+
+    drop(database);
+
+    let mut database = Database::open(&database_path).unwrap();
+
+    let request = database.claim_pending_request().unwrap().unwrap();
+
+    assert_eq!(request.id, id);
+    assert_eq!(request.status, "resolving");
+
+    drop(database);
+
+    let lock = fs::File::open(&storage).unwrap();
+
+    lock.try_lock().unwrap();
+
+    // Prevent broadcasting even if startup protection regresses.
+    fs::write(directory.path.join("cache"), b"invalid cache directory").unwrap();
+
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_community-radio"))
+        .current_dir(&directory.path)
+        .arg(&config_path)
+        .output()
+        .unwrap();
+
+    assert!(!output.status.success());
+
+    let diagnostics = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
+
+    assert!(
+        diagnostics.contains("Another Community Radio instance"),
+        "Unexpected startup failure: {diagnostics}"
+    );
+
+    let database = Database::open(&database_path).unwrap();
+
+    assert_eq!(database.get_request(id).unwrap().unwrap().status, "resolving");
+
+    drop(database);
+    drop(lock);
+
+    let replacement = fs::File::open(&storage).unwrap();
+
+    replacement.try_lock().unwrap();
+}
+
+#[test]
 fn creates_database_on_disk() {
     let directory = TestDirectory::new();
     let path = directory.database_path();

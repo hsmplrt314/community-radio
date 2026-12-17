@@ -1,4 +1,10 @@
-use std::{thread, time::Duration};
+use std::{
+    fs::{File, TryLockError},
+    io,
+    path::Path,
+    thread,
+    time::Duration,
+};
 
 use community_radio::{
     broadcast,
@@ -29,6 +35,33 @@ use crate::config::Config;
 
 const IDLE_INTERVAL: Duration = Duration::from_secs(1);
 
+fn lock_station(database_path: &Path) -> io::Result<File> {
+    let resolved;
+
+    let database_path = if database_path.is_symlink() {
+        resolved = database_path.canonicalize()?;
+        resolved.as_path()
+    } else {
+        database_path
+    };
+
+    let directory = database_path
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+
+    let lock = File::open(directory)?;
+
+    match lock.try_lock() {
+        Ok(()) => Ok(lock),
+        Err(TryLockError::WouldBlock) => Err(io::Error::new(
+            io::ErrorKind::WouldBlock,
+            "Another Community Radio instance is using this database directory",
+        )),
+        Err(TryLockError::Error(err)) => Err(err),
+    }
+}
+
 pub async fn run(config: Config) -> Result<(), Box<dyn std::error::Error>> {
     let channel = config.irc.channel.clone();
     let nickname = config.irc.nickname.clone();
@@ -44,13 +77,26 @@ pub async fn run(config: Config) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
+    // Keep exclusive ownership throughout recovery and broadcasting.
+    let _station_lock = lock_station(&database_path)?;
+
+    let recovery_cache = AudioCache::open(&cache_path, cache_capacity)?;
+    let _cache_lock = File::open(&cache_path)?;
+
+    match _cache_lock.try_lock() {
+        Ok(()) => {}
+        Err(TryLockError::WouldBlock) => {
+            return Err("Community Radio cache directory is already locked".into())
+        }
+        Err(TryLockError::Error(err)) => return Err(err.into()),
+    }
+
     let certificate_bundle = &config.media.certificate_bundle;
 
     let source_policy = || SourcePolicy::new(config.media.allowed_hosts.clone());
 
     {
         let mut database = Database::open(&database_path)?;
-        let cache = AudioCache::open(&cache_path, cache_capacity)?;
 
         let recovered = database.recover_interrupted_resolutions()?;
 
@@ -60,7 +106,7 @@ pub async fn run(config: Config) -> Result<(), Box<dyn std::error::Error>> {
 
         database.recover_interrupted_playback()?;
 
-        community_radio::library::Library::reconcile(&database, &cache)?;
+        community_radio::library::Library::reconcile(&database, &recovery_cache)?;
     }
 
     let requests = RequestService::new(

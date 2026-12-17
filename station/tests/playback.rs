@@ -7,6 +7,7 @@ use std::{
 };
 
 use community_radio::{
+    cache::AudioCache,
     controller::Controller,
     database::{Database, PlaybackOutcome, SkipOutcome, VoteOutcome},
     request::RequestService,
@@ -109,6 +110,59 @@ fn reports_no_ready_track() {
     let mut database = database();
 
     assert!(database.claim_ready_request().unwrap().is_none());
+}
+
+#[test]
+fn empty_playback_queue_does_not_require_writer_lock() {
+    let directory = TestDirectory::new();
+    let path = directory.database_path();
+
+    let mut database = Database::open(&path).unwrap();
+    let mut writer = rusqlite::Connection::open(&path).unwrap();
+
+    let transaction =
+        writer.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).unwrap();
+
+    assert!(database.claim_ready_request().unwrap().is_none());
+
+    transaction.rollback().unwrap();
+
+    let id = ready_request(&mut database);
+
+    let request = database.claim_ready_request().unwrap().unwrap();
+
+    assert_eq!(request.id, id);
+    assert_eq!(request.status, "playing");
+}
+
+#[test]
+fn active_playback_does_not_require_another_writer_lock() {
+    let directory = TestDirectory::new();
+    let path = directory.database_path();
+
+    let mut database = Database::open(&path).unwrap();
+
+    let current = playing_request(&mut database);
+    let next = ready_request(&mut database);
+
+    let mut writer = rusqlite::Connection::open(&path).unwrap();
+
+    let transaction =
+        writer.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).unwrap();
+
+    assert!(database.claim_ready_request().unwrap().is_none());
+
+    transaction.rollback().unwrap();
+
+    assert_eq!(database.get_request(current).unwrap().unwrap().status, "playing");
+    assert_eq!(database.get_request(next).unwrap().unwrap().status, "ready");
+
+    assert!(database.finish_playback(current, PlaybackOutcome::Played).unwrap());
+
+    let request = database.claim_ready_request().unwrap().unwrap();
+
+    assert_eq!(request.id, next);
+    assert_eq!(request.status, "playing");
 }
 
 #[test]
@@ -379,6 +433,43 @@ fn recovers_interrupted_playback() {
     assert_eq!(database.get_request(id).unwrap().unwrap().status, "ready");
     assert_eq!(database.skip_vote_count(id).unwrap(), 0);
     assert!(database.current_track().unwrap().is_none());
+}
+
+#[test]
+fn failed_playback_recovery_preserves_skip_votes() {
+    let directory = TestDirectory::new();
+    let path = directory.database_path();
+
+    let mut database = Database::open(&path).unwrap();
+    let id = playing_request(&mut database);
+
+    assert_eq!(database.skip_vote("alice").unwrap(), SkipOutcome::Accepted(1));
+
+    let connection = rusqlite::Connection::open(&path).unwrap();
+
+    connection
+        .execute_batch(
+            "CREATE TRIGGER reject_playback_recovery
+             BEFORE UPDATE OF status ON requests
+             WHEN OLD.status = 'playing' AND NEW.status = 'ready'
+             BEGIN
+                 SELECT RAISE(ABORT, 'Simulated recovery failure');
+             END;",
+        )
+        .unwrap();
+
+    assert!(database.recover_interrupted_playback().is_err());
+
+    assert_eq!(database.get_request(id).unwrap().unwrap().status, "playing");
+    assert_eq!(database.skip_vote_count(id).unwrap(), 1);
+
+    connection.execute_batch("DROP TRIGGER reject_playback_recovery;").unwrap();
+
+    assert_eq!(database.recover_interrupted_playback().unwrap(), 1);
+    assert_eq!(database.get_request(id).unwrap().unwrap().status, "ready");
+    assert_eq!(database.skip_vote_count(id).unwrap(), 0);
+
+    assert_eq!(database.recover_interrupted_playback().unwrap(), 0);
 }
 
 #[test]
@@ -729,6 +820,163 @@ fn clears_votes_when_recording_cache_is_invalidated() {
 }
 
 #[test]
+fn cached_audio_invalidation_persists_after_reopening() {
+    let directory = TestDirectory::new();
+    let path = directory.database_path();
+
+    let mut database = Database::open(&path).unwrap();
+    let cache = AudioCache::open(&directory.path.join("cache"), 1024 * 1024).unwrap();
+
+    let id = completed_library_recording(&mut database);
+
+    assert_eq!(database.vote(id, "alice").unwrap(), VoteOutcome::Accepted(1));
+
+    let cache_id = database.recording_cache_id(id).unwrap().unwrap();
+    let audio = cache.track_path(cache_id).unwrap();
+
+    fs::write(&audio, b"damaged audio").unwrap();
+
+    assert!(cache.contains(cache_id).unwrap());
+
+    database.invalidate_cached_audio(id, &cache).unwrap();
+
+    assert!(!audio.exists());
+
+    drop(database);
+
+    let mut database = Database::open(&path).unwrap();
+
+    assert_eq!(database.recording_cache_id(id).unwrap(), None);
+    assert_eq!(database.recording_vote_count(id).unwrap(), 0);
+    assert!(database.recording_cache_initialized(id).unwrap());
+    assert_eq!(database.vote(id, "alice").unwrap(), VoteOutcome::NotEligible);
+}
+
+#[test]
+fn cached_audio_invalidation_requeues_dependent_requests() {
+    let directory = TestDirectory::new();
+    let path = directory.database_path();
+
+    let mut database = Database::open(&path).unwrap();
+    let cache = AudioCache::open(&directory.path.join("cache"), 1024 * 1024).unwrap();
+
+    let previous = completed_library_recording(&mut database);
+    let next = ready_request(&mut database);
+
+    let cache_id = database.recording_cache_id(previous).unwrap().unwrap();
+
+    assert_eq!(database.recording_cache_id(next).unwrap(), Some(cache_id));
+
+    fs::write(cache.track_path(cache_id).unwrap(), b"damaged audio").unwrap();
+
+    database.invalidate_cached_audio(previous, &cache).unwrap();
+
+    drop(database);
+
+    let database = Database::open(&path).unwrap();
+
+    assert_eq!(database.get_request(previous).unwrap().unwrap().status, "played");
+    assert_eq!(database.get_request(next).unwrap().unwrap().status, "resolved");
+
+    assert_eq!(database.recording_cache_id(previous).unwrap(), None);
+    assert_eq!(database.recording_cache_id(next).unwrap(), None);
+    assert!(!cache.contains(cache_id).unwrap());
+}
+
+#[test]
+fn failed_cache_removal_preserves_database_state() {
+    let directory = TestDirectory::new();
+    let path = directory.database_path();
+
+    let mut database = Database::open(&path).unwrap();
+    let cache = AudioCache::open(&directory.path.join("cache"), 1024 * 1024).unwrap();
+
+    let id = completed_library_recording(&mut database);
+
+    assert_eq!(database.vote(id, "alice").unwrap(), VoteOutcome::Accepted(1));
+
+    let cache_id = database.recording_cache_id(id).unwrap().unwrap();
+    let audio = cache.track_path(cache_id).unwrap();
+
+    // A directory at the audio path forces file removal to fail.
+    fs::create_dir(&audio).unwrap();
+
+    assert!(database.invalidate_cached_audio(id, &cache).is_err());
+
+    drop(database);
+
+    let database = Database::open(&path).unwrap();
+
+    assert_eq!(database.recording_cache_id(id).unwrap(), Some(cache_id));
+    assert_eq!(database.recording_vote_count(id).unwrap(), 1);
+    assert_eq!(database.get_request(id).unwrap().unwrap().status, "played");
+    assert!(audio.is_dir());
+}
+
+#[test]
+fn reconciliation_clears_missing_audio_after_playback_failure() {
+    let directory = TestDirectory::new();
+    let path = directory.database_path();
+
+    let mut database = Database::open(&path).unwrap();
+    let cache = AudioCache::open(&directory.path.join("cache"), 1024 * 1024).unwrap();
+
+    let id = playing_request(&mut database);
+    let cache_id = database.recording_cache_id(id).unwrap().unwrap();
+
+    fs::write(cache.track_path(cache_id).unwrap(), b"damaged audio").unwrap();
+
+    assert!(database.finish_playback(id, PlaybackOutcome::Failed).unwrap());
+
+    // Simulate interruption after removing audio but before committing invalidation.
+    cache.remove(cache_id).unwrap();
+
+    drop(database);
+
+    let database = Database::open(&path).unwrap();
+
+    assert_eq!(database.recording_cache_id(id).unwrap(), Some(cache_id));
+
+    community_radio::library::Library::reconcile(&database, &cache).unwrap();
+
+    assert_eq!(database.recording_cache_id(id).unwrap(), None);
+    assert_eq!(database.get_request(id).unwrap().unwrap().status, "failed");
+    assert!(database.recording_cache_initialized(id).unwrap());
+
+    community_radio::library::Library::reconcile(&database, &cache).unwrap();
+
+    assert_eq!(database.recording_cache_id(id).unwrap(), None);
+    assert_eq!(database.get_request(id).unwrap().unwrap().status, "failed");
+}
+
+#[test]
+fn reconciliation_preserves_existing_audio_after_playback_failure() {
+    let directory = TestDirectory::new();
+    let path = directory.database_path();
+
+    let mut database = Database::open(&path).unwrap();
+    let cache = AudioCache::open(&directory.path.join("cache"), 1024 * 1024).unwrap();
+
+    let id = playing_request(&mut database);
+    let cache_id = database.recording_cache_id(id).unwrap().unwrap();
+    let audio = cache.track_path(cache_id).unwrap();
+
+    fs::write(&audio, b"existing recording").unwrap();
+
+    assert!(database.finish_playback(id, PlaybackOutcome::Failed).unwrap());
+
+    drop(database);
+
+    let database = Database::open(&path).unwrap();
+
+    community_radio::library::Library::reconcile(&database, &cache).unwrap();
+
+    assert_eq!(database.recording_cache_id(id).unwrap(), Some(cache_id));
+    assert_eq!(database.get_request(id).unwrap().unwrap().status, "failed");
+    assert_eq!(fs::read(&audio).unwrap(), b"existing recording");
+}
+
+#[test]
 fn prioritizes_voted_recording_without_advancing_shuffle() {
     let mut database = database();
 
@@ -937,4 +1185,94 @@ fn rejects_handover_into_evicted_recording() {
     assert_eq!(database.current_track().unwrap().unwrap().request_id, current);
     assert_eq!(database.get_request(current).unwrap().unwrap().status, "playing");
     assert_eq!(database.get_request(next).unwrap().unwrap().status, "played");
+}
+
+#[test]
+fn reconciliation_removes_interrupted_preparation_files() {
+    let directory = TestDirectory::new();
+    let path = directory.database_path();
+
+    let mut database = Database::open(&path).unwrap();
+    let cache = AudioCache::open(&directory.path.join("cache"), 1024 * 1024).unwrap();
+
+    let id = database.insert_request("https://example.org/track", "alice", 1000).unwrap();
+
+    database.claim_pending_request().unwrap().unwrap();
+
+    assert!(database.complete_resolution(id, &metadata(), 1001).unwrap());
+
+    let source = cache.source_path(id).unwrap();
+    let partial = cache.partial_path(id).unwrap();
+
+    fs::write(&source, b"unfinished download").unwrap();
+    fs::write(&partial, b"unfinished encoding").unwrap();
+
+    drop(database);
+
+    let database = Database::open(&path).unwrap();
+
+    community_radio::library::Library::reconcile(&database, &cache).unwrap();
+
+    assert!(!source.exists());
+    assert!(!partial.exists());
+    assert_eq!(database.get_request(id).unwrap().unwrap().status, "resolved");
+    assert_eq!(cache.used_bytes().unwrap(), 0);
+
+    community_radio::library::Library::reconcile(&database, &cache).unwrap();
+
+    assert_eq!(database.next_resolved_request().unwrap().unwrap().id, id);
+}
+
+#[test]
+fn reconciliation_preserves_unrelated_preparation_files() {
+    let directory = TestDirectory::new();
+    let path = directory.database_path();
+
+    let mut database = Database::open(&path).unwrap();
+    let cache = AudioCache::open(&directory.path.join("cache"), 1024 * 1024).unwrap();
+
+    let id = ready_request(&mut database);
+
+    let source = cache.source_path(id).unwrap();
+    let partial = cache.partial_path(id).unwrap();
+    let audio = cache.track_path(id).unwrap();
+
+    fs::write(&source, b"existing source").unwrap();
+    fs::write(&partial, b"existing partial").unwrap();
+    fs::write(&audio, b"existing recording").unwrap();
+
+    community_radio::library::Library::reconcile(&database, &cache).unwrap();
+
+    assert_eq!(fs::read(&source).unwrap(), b"existing source");
+    assert_eq!(fs::read(&partial).unwrap(), b"existing partial");
+    assert_eq!(fs::read(&audio).unwrap(), b"existing recording");
+    assert_eq!(database.get_request(id).unwrap().unwrap().status, "ready");
+}
+
+#[test]
+fn reconciliation_rejects_symlink_preparation_files() {
+    let directory = TestDirectory::new();
+    let path = directory.database_path();
+
+    let mut database = Database::open(&path).unwrap();
+    let cache = AudioCache::open(&directory.path.join("cache"), 1024 * 1024).unwrap();
+
+    let id = database.insert_request("https://example.org/track", "alice", 1000).unwrap();
+
+    database.claim_pending_request().unwrap().unwrap();
+
+    assert!(database.complete_resolution(id, &metadata(), 1001).unwrap());
+
+    let target = directory.path.join("preserved-file");
+    let source = cache.source_path(id).unwrap();
+
+    fs::write(&target, b"preserve this file").unwrap();
+
+    std::os::unix::fs::symlink(&target, &source).unwrap();
+
+    assert!(community_radio::library::Library::reconcile(&database, &cache).is_err());
+
+    assert!(source.is_symlink());
+    assert_eq!(fs::read(&target).unwrap(), b"preserve this file");
+    assert_eq!(database.get_request(id).unwrap().unwrap().status, "resolved");
 }

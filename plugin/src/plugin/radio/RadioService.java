@@ -57,7 +57,7 @@ public final class RadioService extends Service {
             public void onReceive(Context context, Intent intent) {
                 if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(
                         intent.getAction())) {
-                    finishRadio();
+                    finishRadio("audio route disconnected");
                 }
             }
         };
@@ -86,7 +86,7 @@ public final class RadioService extends Service {
                         break;
 
                     case AudioManager.AUDIOFOCUS_LOSS:
-                        finishRadio();
+                        finishRadio("permanent audio focus loss");
                         break;
 
                     default:
@@ -103,7 +103,7 @@ public final class RadioService extends Service {
             }
 
             if (!MainActivity.radioCommand(session, 0)) {
-                finishRadio();
+                finishRadio("native playback inactive");
                 return;
             }
 
@@ -149,7 +149,7 @@ public final class RadioService extends Service {
 
             @Override
             public void onStop() {
-                finishRadio();
+                finishRadio("media session stop");
             }
 
             @Override
@@ -158,7 +158,7 @@ public final class RadioService extends Service {
                 android.os.Bundle extras
             ) {
                 if (STOP.equals(action)) {
-                    finishRadio();
+                    finishRadio("media session custom stop");
                 }
             }
         }, handler);
@@ -260,7 +260,7 @@ public final class RadioService extends Service {
         previousMetadata = value;
     }
 
-    private PendingIntent controlIntent(String action, int requestCode) {
+    private PendingIntent controlIntent(String action) {
         Intent intent = new Intent(this, RadioService.class);
 
         intent.setAction(action);
@@ -268,20 +268,16 @@ public final class RadioService extends Service {
 
         return PendingIntent.getService(
             this,
-            requestCode,
+            session,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT |
             PendingIntent.FLAG_IMMUTABLE
         );
     }
 
     private Notification playbackNotification() {
-        PendingIntent stopAction = controlIntent(STOP, 201);
+        PendingIntent stopAction = controlIntent(STOP);
 
-        PendingIntent audioAction = controlIntent(
-            muted ? UNMUTE : MUTE,
-            202
-        );
+        PendingIntent audioAction = controlIntent(muted ? UNMUTE : MUTE);
 
         Icon audioIcon = Icon.createWithResource(
             this,
@@ -388,7 +384,7 @@ public final class RadioService extends Service {
 
         if (STOP.equals(action)) {
             if (requested == session && session != 0) {
-                finishRadio();
+                finishRadio("notification stop");
             } else if (session == 0) {
                 stopSelf(startId);
             }
@@ -433,7 +429,7 @@ public final class RadioService extends Service {
 
             if (!acquireFocus()) {
                 Log.w("darkfi-radio", "Audio focus denied");
-                finishRadio();
+                finishRadio("audio focus denied");
                 return START_NOT_STICKY;
             }
 
@@ -456,7 +452,7 @@ public final class RadioService extends Service {
             }
 
             if (!MainActivity.radioCommand(session, 1)) {
-                finishRadio();
+                finishRadio("native startup rejected");
                 return START_NOT_STICKY;
             }
 
@@ -469,17 +465,18 @@ public final class RadioService extends Service {
             Log.i("darkfi-radio", "Playback service active");
         } catch (RuntimeException error) {
             Log.e("darkfi-radio", "Playback service failed", error);
-            finishRadio();
+            finishRadio("service startup failed");
         }
 
         return START_NOT_STICKY;
     }
 
-    private void finishRadio() {
+    private void finishRadio(String reason) {
         if (closing) {
             return;
         }
 
+        Log.i("darkfi-radio", "Ending playback: " + reason);
         closing = true;
 
         handler.removeCallbacks(monitor);
@@ -509,7 +506,7 @@ public final class RadioService extends Service {
 
     @Override
     public void onDestroy() {
-        finishRadio();
+        finishRadio("service destroyed");
 
         if (mediaSession != null) {
             mediaSession.release();

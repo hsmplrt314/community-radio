@@ -19,16 +19,34 @@ impl Library {
         database: &Database,
         cache: &AudioCache,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let candidates = database.cached_recording_candidates()?;
+        // Recover temporary files left by interrupted preparation.
+        for id in database.resolved_request_ids()? {
+            for path in [cache.source_path(id)?, cache.partial_path(id)?] {
+                match fs::symlink_metadata(&path) {
+                    Ok(metadata) if metadata.is_file() => {
+                        fs::remove_file(&path)?;
 
-        // Recover missing canonical recordings.
-        for &id in &candidates {
-            if let Some(cache_id) = database.recording_cache_id(id)? {
-                if !cache.contains(cache_id)? {
-                    database.invalidate_recording_cache(id)?;
+                        tracing::info!(request_id = id, "Removed interrupted preparation file");
+                    }
+
+                    Ok(_) => return Err("Invalid temporary preparation file".into()),
+
+                    Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+
+                    Err(err) => return Err(err.into()),
                 }
             }
         }
+
+        // Check canonical recordings independently of request status.
+
+        for (id, cache_id) in database.cached_recording_references()? {
+            if !cache.contains(cache_id)? {
+                database.invalidate_recording_cache(id)?;
+            }
+        }
+
+        let candidates = database.cached_recording_candidates()?;
 
         // Adopt existing recordings during migration.
         for &id in &candidates {
