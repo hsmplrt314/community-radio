@@ -1,8 +1,10 @@
 # Operator guide
 
+[New installation](installation.md) · [Configuration](configuration.md) · [Library administration](admin.md) · [Requests and Auto DJ](playback.md) · [Health and recovery](maintenance.md)
+
 ## Prepare a separate host
 
-Use a dedicated unprivileged account and a host with a working DarkIRC endpoint. Give each independent operator a distinct IRC username, nickname, channel, data directory and onion identity. On a shared host, allocate separate ports and service units as well. Never start two controllers on one database.
+Use a dedicated unprivileged account and a host with a working DarkIRC endpoint. Give each independent operator a distinct IRC username, nickname, channel, data directory and onion identity. On a shared host, allocate separate ports and service units as well. Give each instance a separate database directory and cache directory.
 
 The reference environment is Arch Linux on x86-64. Check equivalent paths on other systems before deploying. This guide covers preparation and acceptance. Independent installation is pending verification.
 
@@ -60,11 +62,13 @@ On the new host only, after installation and policy review, start the network un
 systemctl show community-radio.service -p ActiveState -p MainPID -p NRestarts -p WatchdogTimestamp
 journalctl -u community-radio.service -n 40 --no-pager
 curl -fsS http://127.0.0.1:8000/status.json
-community-radio-admin /var/lib/community-radio stats
+sudo -u community-radio -- /usr/local/bin/community-radio-admin /var/lib/community-radio stats
 ```
 
 Run the admin utility as the station account. Allow a first request to populate a fresh library. Verify both loopback sockets, DarkIRC joins, advancing playback, audible browser audio and a separate native listener. Recheck the watchdog after more than 30 seconds. Run the [listener checks](listener.md) from another device.
 
 ## Recovery
+
+Follow the [maintenance checklist](maintenance.md) before changing an existing installation.
 
 Preserve a matching executable and configuration before upgrading. Take a consistent SQLite backup and verify restoration before migrations. Keep the cache, idents and onion identity with the station during migration. Stop the old controller before activating a replacement. Roll back the binary and configuration together if compatible with the current database. Verify the running hash, logs and actual audio afterward. Never overwrite newer database state without a separate recovery decision.

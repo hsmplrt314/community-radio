@@ -2,7 +2,7 @@
 
 **Listen over Tor, choose the next track in DarkIRC, or run a station for your community.**
 
-[Open DRK RADIO in Tor Browser](http://tcja623ufujzadop62aophazwiijqu75qs7okamzp4jcvf47f4a6diqd.onion/) · [Listen in DarkFi](docs/listen.md) · [Run a station](docs/operate.md) · [Integrate the plugin](docs/integrate.md)
+[Open DRK RADIO in Tor Browser](http://tcja623ufujzadop62aophazwiijqu75qs7okamzp4jcvf47f4a6diqd.onion/) · [Listen in DarkFi](docs/listen.md) · [Run a station](docs/operate.md) · [Admin commands](station/docs/admin.md) · [Integrate the plugin](docs/integrate.md)
 
 ## Listen now
 
@@ -32,7 +32,7 @@ Tap a saved station to select it or hold to edit. Use the full native address ab
 
 ## Choose the next track
 
-Join `#drk-radio` in DarkIRC. When requests run out, Auto DJ draws from the station library.
+Join `#drk-radio` in DarkIRC. When no community request is ready, Auto DJ draws from the station library.
 
 | Send | What happens |
 | --- | --- |
@@ -43,6 +43,12 @@ Join `#drk-radio` in DarkIRC. When requests run out, Auto DJ draws from the stat
 | `!skip` | Request a skip under the station's voting policy. |
 | `!listen` | Get current listening options. |
 | `!help` | See available commands. |
+
+## Run a station
+
+[Install on a new host](station/docs/installation.md) · [Configure a station](station/docs/configuration.md) · [Requests and voting](station/docs/playback.md) · [Monitor and recover](station/docs/maintenance.md)
+
+The station runs without the graphical app. The optional player is compiled into DarkFi. An existing Android installation needs a compatible Radio-enabled build to add the player. Browser and mpv listeners can use the stream directly.
 
 ## Build from source
 

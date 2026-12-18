@@ -1,5 +1,12 @@
 # Source history
 
+## Operator handbook
+
+[Integrated source at f2a79a2d6](https://codeberg.org/shayan13g/darkfi/src/commit/f2a79a2d67a1ec6e22e6f93c6522cd65647bc45b)
+
+- Add station installation, configuration, administration, playback and recovery guides.
+- Explain DarkIRC voting, Android controls and build choices.
+
 ## Station recovery and Android playback
 
 [Integrated source at 445a710b0](https://codeberg.org/shayan13g/darkfi/src/commit/445a710b0a6438463713c5abbde7e4aaab19a7b4)

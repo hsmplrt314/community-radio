@@ -2,7 +2,7 @@
 
 ## Quick start
 
-Use Linux with Bash, Git, Python 3, GNU coreutils and awk. The reference build host is x86-64 Linux with Rust, Cargo, GNU Make and the native DarkFi build prerequisites. See the [pinned DarkFi checkout](https://codeberg.org/shayan13g/darkfi/src/commit/445a710b0a6438463713c5abbde7e4aaab19a7b4) for project requirements. These helpers do not install packages.
+Use Linux with Bash, Git, Python 3, GNU coreutils and awk. The reference build host is x86-64 Linux with Rust, Cargo, GNU Make and the native DarkFi build prerequisites. See the [pinned DarkFi checkout](https://codeberg.org/shayan13g/darkfi/src/commit/f2a79a2d67a1ec6e22e6f93c6522cd65647bc45b) for project requirements. These helpers do not install packages.
 
 From the root of this GitHub distribution, prepare and inspect the pinned checkout with
 
@@ -55,7 +55,7 @@ For the quickest build, use the integrated Codeberg revision. It already contain
     set -e
     test ! -e darkfi
     git clone --single-branch --branch community-radio https://codeberg.org/shayan13g/darkfi.git darkfi
-    git -C darkfi checkout --detach 445a710b0a6438463713c5abbde7e4aaab19a7b4
+    git -C darkfi checkout --detach f2a79a2d67a1ec6e22e6f93c6522cd65647bc45b
 )
 ```
 

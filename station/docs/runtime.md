@@ -18,13 +18,11 @@ A successful return only establishes that the wrapper could launch the program. 
 
 ## Local administration
 
-The utility takes a data directory containing radio.sqlite3 and cache. The daemon creates admin.sock beside the database with mode 0600. Use the dedicated service account. The following examples read station data.
+See the [complete administration reference](admin.md) for stats, list, search, inspect and remove. Use the service account. Only confirmed removal requires the running broadcaster. The tool reads radio.sqlite3 directly and expects cache/ under the same directory for usage totals.
 
 ```sh
-sudo -u community-radio /usr/local/bin/community-radio-admin /var/lib/community-radio stats
-sudo -u community-radio /usr/local/bin/community-radio-admin /var/lib/community-radio list
-sudo -u community-radio /usr/local/bin/community-radio-admin /var/lib/community-radio search "artist"
-sudo -u community-radio /usr/local/bin/community-radio-admin /var/lib/community-radio inspect 42
+sudo -u community-radio -- /usr/local/bin/community-radio-admin /var/lib/community-radio stats
+sudo -u community-radio -- /usr/local/bin/community-radio-admin /var/lib/community-radio list
 ```
 
-Replace 42 with a real request ID. The remove operation asks the running daemon to evict a cached recording. Inspect the request first. If the outcome is unknown, inspect again before retrying. Never publish the socket, database, cache or private station configuration.
+Use the REQUEST column for inspection and removal. Never expose admin.sock or the database over the network.
