@@ -388,6 +388,7 @@ fn replace_endpoint_text(endpoint: &SceneNodePtr, text: &str) {
 async fn station_input(
     app: &App,
     parent: &SceneNodePtr,
+    i18n_fish: &I18nBabelFish,
     name: &str,
     placeholder: &str,
 ) -> SceneNodePtr {
@@ -460,6 +461,7 @@ async fn station_input(
                 me,
                 window_scale,
                 app.renderer.clone(),
+                i18n_fish.clone(),
                 app.redraw_trigger.clone(),
                 BaseEditType::SingleLine,
                 app.ex.clone(),
@@ -1042,14 +1044,20 @@ pub async fn make(app: &App, content: SceneNodePtr, i18n_fish: &I18nBabelFish) {
     label(app, &station, i18n_fish, "name_label", "STATION NAME (OPTIONAL)", 0., 13.).await;
 
     let station_name_input =
-        station_input(app, &station, "station_name", "Learn from station").await;
+        station_input(app, &station, i18n_fish, "station_name", "Learn from station").await;
 
     let station_name_text = PropertyStr::wrap(&station_name_input, Role::App, "text", 0).unwrap();
 
     label(app, &station, i18n_fish, "endpoint_label", "NATIVE STATION ENDPOINT", 0., 13.).await;
 
-    let endpoint =
-        station_input(app, &station, "station_endpoint", "tor://hostname.onion:19080").await;
+    let endpoint = station_input(
+        app,
+        &station,
+        i18n_fish,
+        "station_endpoint",
+        "tor://hostname.onion:19080",
+    )
+    .await;
 
     let endpoint_text = PropertyStr::wrap(&endpoint, Role::App, "text", 0).unwrap();
 

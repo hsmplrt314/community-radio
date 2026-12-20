@@ -21,7 +21,7 @@ Continue with the desired build in that shell. This changes the cache location f
 
 ## Android cannot find the apk image
 
-Follow the [image setup](build.md#quick-start). The helper uses the image named `apk`. A prior APK in the build checkout must be moved before rebuilding.
+Follow the [Android build requirements](build.md#android-player). The build expects a Podman image named `apk`, created using the Dockerfile in the integrated DarkFi checkout. When using the optional build helpers, prepare the source first and use the Dockerfile inside the prepared checkout.
 
 ## Android rejects an update
 

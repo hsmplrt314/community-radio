@@ -9,6 +9,16 @@ Community Radio publishes source, configuration examples and documentation. Buil
 3. Keep the DarkFi integration in the full repository. A separate operator-facing repository can link to the pinned revision and its guides. Preserve the relative Cargo dependency paths. Do not maintain a second edited copy of the Rust sources.
 4. If offering a source archive, generate it from the reviewed Git tree and provide its checksum. Confirm the extracted source contains the dependencies referenced by path. Document external downloads and build tools.
 
+### Upstream integration and release identity
+
+The official DarkFi repository is https://git.dark.fi/darkrenaissance/darkfi.
+
+Maintain the complete integration on the community-radio-review branch. Record the upstream base revision and the corresponding integration commit in the public Community Radio distribution.
+
+When publishing a source revision, retain an immutable Git reference to that revision so users can reproduce an earlier documented build.
+
+Refresh the distributed station sources, plugin-owned files, shared integration diff and revision record together. Documentation must identify the same implementation in both repositories.
+
 ## Validate the committed tree
 
 Use an independent clean checkout. Keep local test edits and working-tree data out of the release evidence. Record the toolchain, target, feature selection, passing tests, skipped fixtures and known failures.

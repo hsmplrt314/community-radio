@@ -1,5 +1,15 @@
 # Source history
 
+## Upstream integration and installation
+
+- Align the distribution with the complete Community Radio contribution on the community-radio-review branch.
+- Document the official DarkFi upstream source and the optional plugin integration requirements.
+- Provide a Git-based manual integration procedure.
+- Simplify source compilation and station installation instructions.
+- Retain optional build helpers for reproducible preparation and verification.
+
+The validated source revisions are recorded in [REVISIONS.txt](REVISIONS.txt).
+
 ## Operator handbook
 
 [Integrated source at f2a79a2d6](https://codeberg.org/shayan13g/darkfi/src/commit/f2a79a2d67a1ec6e22e6f93c6522cd65647bc45b)

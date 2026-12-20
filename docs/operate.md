@@ -1,6 +1,10 @@
 # Run your own station
 
-Start with a [native station build](build.md#station) on a separate Linux host. The supplied helper targets x86-64 and checks for Landlock ABI 4 or newer. The station also needs DarkIRC, media tools, a local data directory and host-specific network configuration.
+Community Radio operates as an independent station. The graphical DarkFi application is optional for station operators.
+
+For a new station, follow the complete [installation walkthrough](../station/docs/installation.md). It covers build requirements, the dedicated service account, storage, DarkIRC, Tor, network isolation, service startup and acceptance testing.
+
+The following guides contain detailed configuration, playback, administration and maintenance instructions.
 
 ## Manage an existing station
 

@@ -1,10 +1,28 @@
 # Bring up a new station
 
-This walkthrough is for a fresh Linux x86-64 host using the supplied systemd layout. It assumes an operator has already set up a working local DarkIRC endpoint, a Tor daemon and the project build prerequisites. Independent installation and recovery still need a rehearsal. For an existing service use [maintenance](maintenance.md). Do not run the installation steps over a live instance.
+This guide describes installation of an independent Community Radio station on Linux x86-64 using systemd.
+
+The station is a separate broadcasting process built against DarkFi source dependencies. It requires neither the DarkFi graphical application nor an Android build.
+
+The reference environment is Arch Linux. Other Linux distributions may require adjustments to executable paths, package names and service configuration.
+
+Before continuing, prepare:
+
+- A compatible DarkFi source checkout containing the Community Radio integration.
+- Rust, Cargo and the native DarkFi build dependencies.
+- A working DarkIRC endpoint.
+- A Tor daemon for the station's onion service.
+- Bubblewrap, nftables, systemd and Landlock ABI 4 or newer.
+- yt-dlp, FFmpeg, FFprobe, curl and Python.
+- Sufficient private storage for the station database and audio cache.
+
+Obtain the DarkFi source from the [official upstream repository](https://git.dark.fi/darkrenaissance/darkfi) and follow the [integration and build guide](https://github.com/hsmplrt314/community-radio/blob/main/docs/build.md).
+
+Independent installation and recovery on a separate host remain to be validated. For an existing service, follow [maintenance](maintenance.md).
 
 ## 1. Build and locate the tools
 
-Use the full integrated DarkFi checkout. If you already used the GitHub station build helper, use the paths it printed and skip compilation. Otherwise start at the DarkFi root.
+Start from the root of the DarkFi checkout with Community Radio integrated. If the station has already been compiled using the distribution's optional build helper, use the binary paths reported by that helper and skip compilation.
 
 ```sh
 (

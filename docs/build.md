@@ -2,95 +2,130 @@
 
 ## Quick start
 
-Use Linux with Bash, Git, Python 3, GNU coreutils and awk. The reference build host is x86-64 Linux with Rust, Cargo, GNU Make and the native DarkFi build prerequisites. See the [pinned DarkFi checkout](https://codeberg.org/shayan13g/darkfi/src/commit/f2a79a2d67a1ec6e22e6f93c6522cd65647bc45b) for project requirements. These helpers do not install packages.
+Community Radio requires a compatible DarkFi source checkout containing the station and optional player integration.
 
-From the root of this GitHub distribution, prepare and inspect the pinned checkout with
+The official DarkFi source and build environment are available at https://git.dark.fi/darkrenaissance/darkfi.
+
+The [revision record](../REVISIONS.txt) identifies the validated upstream base and complete Community Radio contribution. Use these revisions to reproduce the tested source combination.
+
+The reference build environment is Linux x86-64 with Git, Rust, Cargo, GNU Make and the native DarkFi build dependencies.
+
+## Get a matching checkout
+
+From a directory where you keep your source projects:
+
+```sh
+git clone https://github.com/hsmplrt314/community-radio.git
+cd community-radio
+
+radio=$(awk '$1=="radio" {print $2}' REVISIONS.txt)
+
+git clone --no-checkout --single-branch --branch master \
+    https://git.dark.fi/darkrenaissance/darkfi ../darkfi-radio
+
+git -C ../darkfi-radio fetch --no-tags \
+    https://codeberg.org/shayan13g/darkfi.git \
+    "refs/tags/community-radio-$radio"
+
+git -C ../darkfi-radio checkout --detach "$radio"
+cd ../darkfi-radio
+```
+
+The resulting `darkfi-radio` checkout contains the complete validated integration.
+
+Published release references preserve the exact validated source revisions.
+
+Users with an existing DarkFi checkout can follow the [manual integration guide](integrate.md).
+
+## Android player
+
+The optional player is compiled into the full DarkFi application alongside its other enabled plugins.
+
+Install Podman, wget and the DarkFi Android build prerequisites. The Makefile expects a local container image named `apk`.
+
+From the DarkFi checkout:
+
+```sh
+cd bin/app
+podman image inspect apk --format '{{.Id}}'
+```
+
+If the image is missing, review the Dockerfile in this directory and build the image:
+
+```sh
+podman build -t apk -f Dockerfile .
+```
+
+Build with Radio enabled:
+
+```sh
+make android RADIO=1
+```
+
+The resulting application is `bin/app/darkfi-app.apk`, relative to the DarkFi repository root.
+
+To build the standard application with Radio disabled:
+
+```sh
+make android
+```
+
+Both variants use the same Android package identity and output filename.
+
+See the [Android installation guide](../station/docs/android.md) for verification, signing and installation. Keep the signing identity used for the original installation when performing updates.
+
+## Station
+
+A station requires the full compatible DarkFi source tree for its local Cargo dependencies.
+
+From the DarkFi repository root:
+
+```sh
+cd bin/community-radio
+target=$(rustc -Vv | awk '/^host:/ {print $2}')
+RUSTFLAGS="" cargo build --locked --release --target="$target" --features station,p2p-tor --bins
+```
+
+With the default Cargo output directory, the binaries are:
+
+- `target/<host>/release/community-radio`
+- `target/<host>/release/community-radio-admin`
+
+Building does not configure or start the station.
+
+Follow the [station installation walkthrough](../station/docs/installation.md) for service accounts, configuration, Tor, DarkIRC and network isolation.
+
+## Optional build helpers
+
+From the Community Radio distribution root:
 
 ```sh
 ./scripts/prepare.sh
 ./scripts/verify.sh
 ```
 
-Preparation clones the integrated community-radio branch once, checks out the revision from REVISIONS.txt and runs verification. Verification compares source files and the shared diff. It does not compile the app or exercise a service. Both build helpers prepare automatically. Use a Git clone to preserve executable permissions.
+The preparation helper obtains the official DarkFi source and the exact Community Radio integration recorded in REVISIONS.txt. It creates a separate build checkout and verifies the distributed station, plugin files and shared integration changes.
 
-The checkout lives under `$XDG_CACHE_HOME/darkfi-community-radio/<revision>` or `$HOME/.cache/darkfi-community-radio/<revision>`. Keep it separate from your development checkout.
+The prepared checkout is stored under:
 
-### Build the station
+```text
+${XDG_CACHE_HOME:-$HOME/.cache}/darkfi-community-radio/<revision>
+```
+
+The helpers require Bash, Git, Python 3, GNU coreutils and awk, in addition to the component-specific build prerequisites.
+
+To compile the station:
 
 ```sh
 ./scripts/build-station.sh
 ```
 
-The helper builds both binaries with station and p2p-tor enabled. It prints their checksums and paths. Read [operator requirements](operate.md) before configuring the host.
-
-### Build Android
-
-You also need Podman, wget and the local image named apk. If the image is missing, first run prepare.sh. Review the Dockerfile under bin/app in the printed checkout. To build that image from the distribution root, run
-
-```sh
-(
-    set -eu
-    rev=$(awk '$1=="radio" {print $2}' REVISIONS.txt)
-    cd "${XDG_CACHE_HOME:-$HOME/.cache}/darkfi-community-radio/$rev/bin/app"
-    podman build -t apk -f Dockerfile .
-)
-```
-
-Then run
+To compile Android, first prepare the `apk` image using the Dockerfile in `bin/app` inside the prepared checkout. Then run:
 
 ```sh
 ./scripts/build-android.sh
 ```
 
-The helper invokes `make android RADIO=1` and leaves the APK in the printed checkout. It does not install the app. Move any earlier APK before another build. Review [signing and updates](../station/docs/android.md).
+Both build helpers prepare and verify the source automatically. They report the resulting files and checksums.
 
-The remaining sections describe the manual alternative. If you already built with the helpers, skip them.
-
-## Get a matching checkout
-
-For the quickest build, use the integrated Codeberg revision. It already contains the station and player. Run this from a directory without a darkfi child folder. Linux x86-64 with Rust, Cargo and GNU Make is the reference environment. Install the DarkFi native build prerequisites for your platform.
-
-```sh
-(
-    set -e
-    test ! -e darkfi
-    git clone --single-branch --branch community-radio https://codeberg.org/shayan13g/darkfi.git darkfi
-    git -C darkfi checkout --detach f2a79a2d67a1ec6e22e6f93c6522cd65647bc45b
-)
-```
-
-To integrate the GitHub files into a clean DarkFi base yourself, follow [manual integration](integrate.md) instead. Start the build commands below from the parent of darkfi.
-
-## Android player
-
-The optional plugin adds a player to DarkFi alongside DarkIRC and DRK. No station process is needed to listen. Prepare Podman, wget and the DarkFi Android build image named apk. See [the Android guide at this revision](../station/docs/android.md) for prerequisites and builder-managed signing.
-
-```sh
-(
-    set -e
-    cd darkfi/bin/app
-    podman image inspect apk --format '{{.Id}}'
-    test ! -e darkfi-app.apk
-    make android RADIO=1
-    test -s darkfi-app.apk
-    sha256sum darkfi-app.apk
-)
-```
-
-The example checks for an existing APK to avoid overwriting it. Running `make android` without `RADIO=1` builds the standard application at the same path. Keep your signing identity outside the checkout and reuse it for updates. The app uses the existing darkfi.darkfi_app package ID. An unrelated key can prevent an in-place update. The Makefile's install-apk target attempts to uninstall first, which can erase app data. Read the signing and update instructions before installing.
-
-## Station
-
-Use the full checkout even if you only need the station. The default build omits native transport. To build both the station and its administration tool with native Tor support, run
-
-```sh
-(
-    set -e
-    cd darkfi/bin/community-radio
-    target=$(rustc -Vv | sed -n 's/^host: //p')
-    RUSTFLAGS="" cargo build --locked --release --target="$target" --features station,p2p-tor --bins
-    sha256sum "target/$target/release/community-radio" "target/$target/release/community-radio-admin"
-)
-```
-
-Building does not configure the service. Continue with the [operator guide](operate.md) before starting it.
+The helpers do not install system packages, configure services, install APKs or create a permanent signing key for the user.

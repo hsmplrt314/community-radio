@@ -11,4 +11,6 @@ rev=$(awk '$1=="radio"{print $2}' "$root/REVISIONS.txt")
 cache=${XDG_CACHE_HOME:-"$HOME/.cache"}/darkfi-community-radio
 [[ $cache == /* ]] || fail "Use an absolute cache path."
 tree="$cache/$rev"
+upstream=https://git.dark.fi/darkrenaissance/darkfi
 url=https://codeberg.org/shayan13g/darkfi.git
+release_ref="refs/tags/community-radio-$rev"

@@ -4,6 +4,21 @@
 
 [Open DRK RADIO in Tor Browser](http://tcja623ufujzadop62aophazwiijqu75qs7okamzp4jcvf47f4a6diqd.onion/) · [Listen in DarkFi](docs/listen.md) · [Run a station](docs/operate.md) · [Admin commands](station/docs/admin.md) · [Integrate the plugin](docs/integrate.md)
 
+## DarkFi integration
+
+Community Radio is an independent broadcasting system and an optional player plugin for the DarkFi alpha application.
+
+The player requires a compatible DarkFi source checkout and is enabled when building the application.
+
+The official DarkFi project is available at https://git.dark.fi/darkrenaissance/darkfi.
+
+Until Community Radio is merged upstream, users can integrate the published contribution into a compatible upstream checkout. Users who want to reproduce the validated implementation can follow the exact revision recorded in this distribution.
+
+- [Build from source](docs/build.md)
+- [Integrate into an existing DarkFi checkout](docs/integrate.md)
+- [Install an independent station](station/docs/installation.md)
+- [Validated source revisions](REVISIONS.txt)
+
 ## Listen now
 
 Open the link above in Tor Browser and press Play. No build or account is needed for browser listening. If the address changes, ask for `!listen` in `#drk-radio` on DarkIRC.
@@ -52,30 +67,45 @@ The station runs without the graphical app. The optional player is compiled into
 
 ## Build from source
 
-Start with the [Linux prerequisites](docs/build.md#quick-start). Clone this distribution once.
+Follow the [build guide](docs/build.md) for the validated source checkout and build prerequisites.
+
+### Android player
+
+From `bin/app` in the integrated DarkFi checkout:
 
 ```sh
-git clone https://github.com/hsmplrt314/community-radio.git
-cd community-radio
+make android RADIO=1
 ```
 
-**Station operators** can build the station and administration tool with native Tor support.
+The standard DarkFi build remains available using `make android`.
+
+See the [Android installation guide](station/docs/android.md) for signing and installing the resulting APK.
+
+### Independent station
+
+From `bin/community-radio` in the integrated DarkFi checkout:
 
 ```sh
+target=$(rustc -Vv | awk '/^host: / {print $2}')
+RUSTFLAGS="" cargo build --locked --release --target="$target" --features station,p2p-tor --bins
+```
+
+Continue with the [station installation guide](station/docs/installation.md).
+
+### Optional build helpers
+
+The shell helpers provide convenient preparation, source verification and compilation:
+
+```sh
+./scripts/prepare.sh
+./scripts/verify.sh
+./scripts/build-android.sh
 ./scripts/build-station.sh
 ```
 
-Follow the [operator guide](docs/operate.md) to configure a separate IRC identity, library, media sandbox and onion service. Building leaves system services untouched.
+Choose the build helper appropriate to the component you need. Both require the build prerequisites described in the [build guide](docs/build.md).
 
-**Android listeners** can build the DarkFi app with Radio alongside DarkIRC and DRK. Prepare the [apk build image](docs/build.md#quick-start) first.
-
-```sh
-./scripts/build-android.sh
-```
-
-Read the [signing and installation guide](station/docs/android.md) before installing. Each builder controls their own signing key.
-
-Both commands fetch the [pinned DarkFi source](REVISIONS.txt) into a separate cache, compare the distribution and print the output paths and checksums. For an existing checkout, see [manual integration](docs/integrate.md).
+The helpers prepare a separate source checkout and leave system installation, station configuration and APK signing decisions under the user's control.
 
 ## Explore the implementation
 
@@ -85,7 +115,7 @@ Both commands fetch the [pinned DarkFi source](REVISIONS.txt) into a separate ca
 | Player | [Controller](plugin/src/plugin/radio.rs) · [Metadata](plugin/src/plugin/radio/metadata.rs) · [Visualizer](plugin/src/plugin/radio/visualizer.rs) |
 | Android | [Media service](plugin/src/plugin/radio/RadioService.java) · [Build helper](plugin/src/plugin/radio/build-android.sh) |
 | Interface | [Player](plugin/src/app/schema/radio.rs) · [Station editor](plugin/src/app/schema/radio/stations.rs) |
-| Integration | [Shared changes](plugin/integration.diff) · [Codeberg branch](https://codeberg.org/shayan13g/darkfi/src/branch/community-radio) |
+| Integration | [Official DarkFi source](https://git.dark.fi/darkrenaissance/darkfi) · [Shared changes](plugin/integration.diff) · [Community Radio contribution](https://codeberg.org/shayan13g/darkfi/src/branch/community-radio-review) · [Validated revisions](REVISIONS.txt) |
 
 [Architecture](docs/architecture.md) · [Troubleshooting](docs/troubleshooting.md) · [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Report issues safely](SECURITY.md)
 
