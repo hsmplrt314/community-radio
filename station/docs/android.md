@@ -2,21 +2,11 @@
 
 The Radio plugin is optional. It adds a player and station directory to the full DarkFi app. You can listen to an existing station without running a station yourself.
 
-## Source integration requirements
-
-Community Radio is an optional, compile-time plugin for the DarkFi alpha application. It requires a compatible, functional DarkFi source checkout.
-
-Obtain DarkFi from the [official upstream repository](https://git.dark.fi/darkrenaissance/darkfi) and follow its build requirements.
-
-The [Community Radio integration guide](https://github.com/hsmplrt314/community-radio/blob/main/docs/integrate.md) provides the validated source revisions and integration procedure.
-
-Existing Android installations can acquire Radio by installing a compatible Radio-enabled DarkFi build. Android update compatibility depends on the application package identity and signing certificate.
-
 ## Build
 
-Start with a compatible DarkFi source checkout containing the Community Radio integration. Use the validated source revision documented in the Community Radio distribution when reproducing a tested build.
+Start with the full DarkFi checkout at the revision listed for the source release. Use a separate build checkout if you also develop the desktop app. The Android asset target switches the forest video in the app assets directory.
 
-Use a separate build checkout if you also develop the desktop application. The Android asset target switches the forest video in the application assets directory.
+Use the DarkFi build prerequisites for that revision, including the Rust toolchain, GNU Make, wget and Podman. The app Makefile expects a local container image named apk. It also builds zkas for the event-graph circuits and fetches missing fonts and video assets. Network access is needed for missing build inputs.
 
 From the repository root, enter the app directory and check for the build image.
 

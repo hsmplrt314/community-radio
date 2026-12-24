@@ -931,7 +931,7 @@ fn playback_worker(
     state: &parking_lot::Mutex<RadioState>,
 ) -> RadioResult<()> {
     #[cfg(target_os = "android")]
-    crate::sfx::init_android_context_once();
+    crate::sfx::init_android_context();
 
     let output = rodio::DeviceSinkBuilder::open_default_sink()?;
     let player = rodio::Player::connect_new(output.mixer());

@@ -4,27 +4,13 @@ Community Radio is a station for DarkIRC communities and an optional player in t
 
 **We distribute source only.** Operators build their own station. Android users build the DarkFi app with Radio enabled and manage their own signing identity. Browser listeners can use an existing station without compiling either component.
 
-## DarkFi integration
-
-Community Radio consists of an independent broadcasting station and an optional player plugin for the DarkFi alpha application.
-
-The player is compiled into a compatible, functional DarkFi application using the `enable-plugin-radio` Cargo feature.
-
-The official DarkFi source code is available from the [upstream repository](https://git.dark.fi/darkrenaissance/darkfi).
-
-The [Community Radio distribution](https://github.com/hsmplrt314/community-radio) provides the validated source revisions, integration instructions and installation guides.
-
-Compatibility with newer upstream revisions depends on changes to DarkFi's application interfaces, networking dependencies and build system.
-
-The station operates independently of the graphical application. Listeners can use an existing station, and station operators can run their own station without building the Android application.
-
 ## Choose a starting point
 
 | Goal | Guide |
 | --- | --- |
 | Tune in or manage saved stations | [Listening](docs/listener.md) |
 | Build the Android app with Radio | [Android build and updates](docs/android.md) |
-| Run an independent station | [Installation guide](docs/installation.md) |
+| Run an independent station | [Operator guide](docs/operator.md) |
 | Prepare the host and media sandbox | [Runtime](docs/runtime.md) and [network policy](docs/network.md) |
 | Understand native track metadata | [Protocol](docs/protocol.md) |
 | Prepare a source release | [Release checklist](docs/release.md) |

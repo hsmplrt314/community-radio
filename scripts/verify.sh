@@ -43,7 +43,7 @@ def inventory(directory):
 
 shared = {"bin/app/" + name for name in (
     "Cargo.toml Cargo.lock Makefile src/android/mod.rs src/app/mod.rs src/app/schema/mod.rs "
-    "src/plugin/mod.rs src/sfx.rs src/text/mod.rs src/ui/text.rs"
+    "src/plugin/mod.rs src/sfx.rs src/text/mod.rs src/ui/edit/tests.rs src/ui/text.rs"
 ).split()}
 owned = {"bin/app/" + name for name in (
     "radio-android.toml src/text/radio.rs src/app/schema/radio.rs "

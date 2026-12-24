@@ -1050,14 +1050,9 @@ pub async fn make(app: &App, content: SceneNodePtr, i18n_fish: &I18nBabelFish) {
 
     label(app, &station, i18n_fish, "endpoint_label", "NATIVE STATION ENDPOINT", 0., 13.).await;
 
-    let endpoint = station_input(
-        app,
-        &station,
-        i18n_fish,
-        "station_endpoint",
-        "tor://hostname.onion:19080",
-    )
-    .await;
+    let endpoint =
+        station_input(app, &station, i18n_fish, "station_endpoint", "tor://hostname.onion:19080")
+            .await;
 
     let endpoint_text = PropertyStr::wrap(&endpoint, Role::App, "text", 0).unwrap();
 

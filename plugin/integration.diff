@@ -1,5 +1,5 @@
 diff --git a/bin/app/Cargo.lock b/bin/app/Cargo.lock
-index d650a9404f9c51f43427c263dad51bb890c97401..bf57460d7ee03c939e601ed931d565bcdde8656e 100644
+index 31c1a048aec3a7ec67ededb0912d4961d7f43ca2..a68380411793f46b60bcecaf75a1da28e1ef4c55 100644
 --- a/bin/app/Cargo.lock
 +++ b/bin/app/Cargo.lock
 @@ -1519,6 +1519,21 @@ dependencies = [
@@ -32,7 +32,7 @@ index d650a9404f9c51f43427c263dad51bb890c97401..bf57460d7ee03c939e601ed931d565bc
   "crypto_box",
   "darkfi",
   "darkfi-sdk",
-@@ -2389,7 +2405,7 @@ dependencies = [
+@@ -2391,7 +2407,7 @@ dependencies = [
   "proc-macro-crate",
   "proc-macro2",
   "quote",
@@ -41,7 +41,7 @@ index d650a9404f9c51f43427c263dad51bb890c97401..bf57460d7ee03c939e601ed931d565bc
   "strum 0.28.0",
   "syn 3.0.10",
   "unicode-ident",
-@@ -2704,7 +2720,7 @@ checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
+@@ -2706,7 +2722,7 @@ checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
  dependencies = [
   "curve25519-dalek 5.1.0",
   "ed25519",
@@ -50,7 +50,7 @@ index d650a9404f9c51f43427c263dad51bb890c97401..bf57460d7ee03c939e601ed931d565bc
   "rand_core 0.10.1",
   "serde",
   "sha2 0.11.3",
-@@ -4551,10 +4567,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -4553,10 +4569,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "38a8cc72399dffa4a445bc5f5a84d4af4d441c76604231bc52e9c529c1d47693"
  dependencies = [
   "digest 0.11.3",
@@ -71,7 +71,7 @@ index d650a9404f9c51f43427c263dad51bb890c97401..bf57460d7ee03c939e601ed931d565bc
  [[package]]
  name = "keccak"
  version = "0.2.0"
-@@ -7155,6 +7180,16 @@ dependencies = [
+@@ -7168,6 +7193,16 @@ dependencies = [
   "digest 0.11.3",
  ]
  
@@ -88,7 +88,7 @@ index d650a9404f9c51f43427c263dad51bb890c97401..bf57460d7ee03c939e601ed931d565bc
  [[package]]
  name = "sha3"
  version = "0.12.0"
-@@ -7162,7 +7197,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -7175,7 +7210,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "bc9bad02c26382724b2d2692c6f179285e4b54eeecd7968f52a50059c3c11759"
  dependencies = [
   "digest 0.11.3",
@@ -97,7 +97,7 @@ index d650a9404f9c51f43427c263dad51bb890c97401..bf57460d7ee03c939e601ed931d565bc
   "sponge-cursor",
  ]
  
-@@ -7173,7 +7208,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -7186,7 +7221,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "09057cb2149ad4cbd2da1e26b351f9a4c354219421229c69c3063e6f61947c4a"
  dependencies = [
   "digest 0.11.3",
@@ -106,7 +106,7 @@ index d650a9404f9c51f43427c263dad51bb890c97401..bf57460d7ee03c939e601ed931d565bc
   "sponge-cursor",
  ]
  
-@@ -7538,7 +7573,7 @@ checksum = "83561175f0a962dea437885589480d216d8741debf853e0d36edd526344fd273"
+@@ -7551,7 +7586,7 @@ checksum = "83561175f0a962dea437885589480d216d8741debf853e0d36edd526344fd273"
  dependencies = [
   "bitflags 2.13.0",
   "byteorder",
@@ -115,7 +115,7 @@ index d650a9404f9c51f43427c263dad51bb890c97401..bf57460d7ee03c939e601ed931d565bc
   "subtle",
   "zeroize",
  ]
-@@ -8892,7 +8927,7 @@ dependencies = [
+@@ -8905,7 +8940,7 @@ dependencies = [
   "serde",
   "sha1",
   "sha2 0.11.3",
@@ -125,7 +125,7 @@ index d650a9404f9c51f43427c263dad51bb890c97401..bf57460d7ee03c939e601ed931d565bc
   "signature",
   "subtle",
 diff --git a/bin/app/Cargo.toml b/bin/app/Cargo.toml
-index 8eb82f0a08e71a59d2f3241d580031c6f8ee8169..b4edfefb1188d34c4a147a21181938b44b6f7a5c 100644
+index 12feeb37fd1bd002c0b24debe7a166d743c2460c..618a024162c11db120db3c1b772e9fad14dba475 100644
 --- a/bin/app/Cargo.toml
 +++ b/bin/app/Cargo.toml
 @@ -20,6 +20,9 @@ glam = "0.30.9"
@@ -147,7 +147,7 @@ index 8eb82f0a08e71a59d2f3241d580031c6f8ee8169..b4edfefb1188d34c4a147a21181938b4
  
  # Main app schema layout
 diff --git a/bin/app/Makefile b/bin/app/Makefile
-index 39b48ed637e6d29f4aed9a16775e499de62806f7..58645df5b4b5aaf480314d93b380d11642bf7312 100644
+index d6ea07f287217b2b1dac13f07f84e3273e476728..29b865fe297b0c9c5c6d4bfb597cf7a3b7982001 100644
 --- a/bin/app/Makefile
 +++ b/bin/app/Makefile
 @@ -28,6 +28,12 @@ SRC = \
@@ -163,19 +163,21 @@ index 39b48ed637e6d29f4aed9a16775e499de62806f7..58645df5b4b5aaf480314d93b380d116
  #DEV_FEATURES = --features=enable-filelog,enable-netdebug,emulate-android
  #DEV_FEATURES = --features=enable-filelog,enable-netdebug,enable-plugins
  DEV_FEATURES = --features=schema-app,enable-filelog,enable-netdebug,enable-plugin-darkirc,enable-plugin-drk
-@@ -49,8 +55,12 @@ win64-msvc: $(SRC) $(PROOFS_BIN) fonts assets/forest_1920x1080.ivf
- win64-release: win64-msvc
- 	cd release/win && ./package.sh
+@@ -75,8 +81,12 @@ win64-release: win64-msvc
+ windows-release: win64-release
+ 
  android: $(SRC) $(PROOFS_BIN) fonts assets/forest_720x1280.mp4
+-	podman run -v $(shell pwd)/../../:/root/darkfi -w /root/darkfi/bin/app/ -t apk cargo quad-apk build --no-default-features --release $(RELEASE_FEATURES)
+-	-mv $(RELEASE_APK) darkfi-app.apk
 +ifneq ($(or $(findstring enable-plugin-radio,$(ANDROID_FEATURES)),$(findstring --all-features,$(ANDROID_FEATURES))),)
 +	sh src/plugin/radio/build-android.sh $(ANDROID_FEATURES)
 +else
- 	podman run -v $(shell pwd)/../../:/root/darkfi -w /root/darkfi/bin/app/ -t apk cargo quad-apk build --no-default-features --release $(RELEASE_FEATURES)
- 	-mv $(RELEASE_APK) darkfi-app.apk
++	podman run --rm -v "$(CURDIR)/../..:/root/darkfi" -w /root/darkfi/bin/app -t apk cargo quad-apk build --no-default-features --release $(ANDROID_FEATURES)
++	mv $(RELEASE_APK) darkfi-app.apk
 +endif
  
- build-release: $(SRC) $(PROOFS_BIN) fonts assets/forest_1920x1080.ivf
- 	$(CARGO) build --no-default-features --release $(RELEASE_FEATURES)
+ android-release: android
+ 	mkdir -p $(BUILD_DIR)
 diff --git a/bin/app/src/android/mod.rs b/bin/app/src/android/mod.rs
 index 7f7271fe30d98c5239486138a176fbc268e7f270..3ae9734c33f15d8bdb94ab81face2b7f9a4dc9d1 100644
 --- a/bin/app/src/android/mod.rs
@@ -295,41 +297,36 @@ index 466a8ea21d9953e454d11389d58014b45c92603b..e6ecae08a7873c0f33368ac4846ab825
  pub use darkirc::DarkIrc;
  #[cfg(feature = "enable-plugin-drk")]
 diff --git a/bin/app/src/sfx.rs b/bin/app/src/sfx.rs
-index a8cb4c99a84a4c5aca5d101197fc36605d7dd5e9..5865ce996010ffbcfc86c3e5a4d5ba7b1535afa8 100644
+index a8cb4c99a84a4c5aca5d101197fc36605d7dd5e9..b54aeddf3a54f10ab5d38c9473c71bdb56664997 100644
 --- a/bin/app/src/sfx.rs
 +++ b/bin/app/src/sfx.rs
-@@ -82,9 +82,12 @@ static SFX: LazyLock<Option<Sfx>> = LazyLock::new(|| match init() {
- });
- 
- fn init() -> Result<Sfx, Box<dyn std::error::Error>> {
--    #[cfg(target_os = "android")]
-+    #[cfg(all(target_os = "android", not(feature = "enable-plugin-radio")))]
-     init_android_context();
- 
-+    #[cfg(all(target_os = "android", feature = "enable-plugin-radio"))]
-+    init_android_context_once();
-+
-     let output = rodio::DeviceSinkBuilder::open_default_sink()?;
-     let mixer = output.mixer().clone();
-     let click = rodio::Decoder::try_from(Cursor::new(CLICK_OGA))?.record();
-@@ -157,6 +160,15 @@ fn spawn_idle_reaper() -> mpsc::Sender<()> {
-     tx
- }
- 
-+#[cfg(all(target_os = "android", feature = "enable-plugin-radio"))]
-+pub(crate) fn init_android_context_once() {
-+    use std::sync::Once;
-+
-+    static INIT: Once = Once::new();
-+
-+    INIT.call_once(init_android_context);
-+}
-+
+@@ -160,10 +160,13 @@ fn spawn_idle_reaper() -> mpsc::Sender<()> {
  /// cpal's AAudio backend fetches the JavaVM and Activity from the
  /// `ndk-context` crate, which miniquad does not initialize itself.
  #[cfg(target_os = "android")]
+-fn init_android_context() {
++pub(crate) fn init_android_context() {
+     use miniquad::native::android;
++    use std::sync::Once;
+ 
+-    unsafe {
++    static INIT: Once = Once::new();
++
++    INIT.call_once(|| unsafe {
+         let env = crate::android::get_jni_env();
+         let mut vm: *mut android::ndk_sys::JavaVM = std::ptr::null_mut();
+         let get_java_vm = (**env).GetJavaVM.unwrap();
+@@ -171,7 +174,7 @@ fn init_android_context() {
+         assert!(!vm.is_null());
+         assert!(!android::ACTIVITY.is_null());
+         ndk_context::initialize_android_context(vm as *mut _, android::ACTIVITY as *mut _);
+-    }
++    });
+ }
+ 
+ static MASTER_VOLUME: atomic::AtomicU32 = atomic::AtomicU32::new(100);
 diff --git a/bin/app/src/text/mod.rs b/bin/app/src/text/mod.rs
-index d10381b495b495febbb0d47f3fe182b4d0d68260..3bcbf40ebdabbcd176e1694d044bd11580fed57e 100644
+index d10381b495b495febbb0d47f3fe182b4d0d68260..7342b48b48807d7b4d3b3163372beab880ecc397 100644
 --- a/bin/app/src/text/mod.rs
 +++ b/bin/app/src/text/mod.rs
 @@ -66,6 +66,10 @@ use crate::mesh::Color;
@@ -343,66 +340,79 @@ index d10381b495b495febbb0d47f3fe182b4d0d68260..3bcbf40ebdabbcd176e1694d044bd115
  mod render;
  #[cfg(not(target_os = "android"))]
  pub use render::render_raw_layout;
+@@ -329,7 +333,13 @@ mod tests {
+                 assert_eq!(layout.lines().count(), expected_lines, "{text:?}, width={width}");
+                 assert!((layout.height() - 20. * expected_lines as f32).abs() < 0.01);
+                 for (i, line) in layout.lines().enumerate() {
+-                    assert_eq!(line.metrics().offset, if i == 0 { 50. } else { 0. });
++                    let expected = if i == 0 { 50. } else { 0. };
++
++                    assert_eq!(
++                        line.metrics().offset,
++                        expected,
++                        "text={text:?}, width={width}, line={i}"
++                    );
+                 }
+             }
+         }
+diff --git a/bin/app/src/ui/edit/tests.rs b/bin/app/src/ui/edit/tests.rs
+index 8133dcb25a56a326a55330909bb3386d3ce44d22..e391c025bed99fc08010ad7b81e460d252631a3a 100644
+--- a/bin/app/src/ui/edit/tests.rs
++++ b/bin/app/src/ui/edit/tests.rs
+@@ -366,6 +366,7 @@ fn first_draw_and_dependency_updates_style_layout_in_one_pass() {
+                     color,
+                     font,
+                     lineheight,
++                    0.,
+                     1.,
+                     multiline.then_some(180. - padding[1] - padding[3]),
+                     &[],
 diff --git a/bin/app/src/ui/text.rs b/bin/app/src/ui/text.rs
-index 5442d868841822d4bb95296b995b98a3d5af9aab..5c0b44215bada097ad2718c8c6cd8d39621c8c01 100644
+index 5442d868841822d4bb95296b995b98a3d5af9aab..c295fd8fb0bddc3e8c1b511fa488aece82cfd4a0 100644
 --- a/bin/app/src/ui/text.rs
 +++ b/bin/app/src/ui/text.rs
-@@ -41,8 +41,14 @@ use super::{DrawUpdate, OnModify, RedrawTrigger, UIObject};
+@@ -41,8 +41,11 @@ use super::{DrawUpdate, OnModify, RedrawTrigger, UIObject};
  
  pub type TextPtr = Arc<Text>;
  
-+#[cfg(feature = "enable-plugin-radio")]
-+pub(crate) type LayoutFn =
-+    fn(&str, crate::mesh::Color, f32, f32, f32, f32, f32) -> text::TextLayout;
++pub type LayoutFn = fn(&str, crate::mesh::Color, f32, f32, f32, f32, f32) -> text::TextLayout;
 +
  pub struct Text {
      node: SceneNodeWeak,
-+    #[cfg(feature = "enable-plugin-radio")]
 +    layout_fn: Option<LayoutFn>,
      renderer: Renderer,
      i18n_fish: I18nBabelFish,
      redraw: RedrawTrigger,
-@@ -79,6 +85,26 @@ impl Text {
+@@ -79,6 +82,17 @@ impl Text {
          renderer: Renderer,
          i18n_fish: I18nBabelFish,
          redraw: RedrawTrigger,
 +    ) -> Pimpl {
-+        Self::new_with_layout(
-+            node,
-+            window_scale,
-+            renderer,
-+            i18n_fish,
-+            redraw,
-+            #[cfg(feature = "enable-plugin-radio")]
-+            None,
-+        )
-+        .await
++        Self::new_with_layout(node, window_scale, renderer, i18n_fish, redraw, None).await
 +    }
 +
-+    pub(crate) async fn new_with_layout(
++    pub async fn new_with_layout(
 +        node: SceneNodeWeak,
 +        window_scale: PropertyFloat32,
 +        renderer: Renderer,
 +        i18n_fish: I18nBabelFish,
 +        redraw: RedrawTrigger,
-+        #[cfg(feature = "enable-plugin-radio")] layout_fn: Option<LayoutFn>,
++        layout_fn: Option<LayoutFn>,
      ) -> Pimpl {
          let node_ref = &node.upgrade().unwrap();
          let rect = PropertyRect::wrap(node_ref, Role::Internal, "rect").unwrap();
-@@ -102,6 +128,8 @@ impl Text {
+@@ -102,6 +116,7 @@ impl Text {
  
          let self_ = Arc::new(Self {
              node,
-+            #[cfg(feature = "enable-plugin-radio")]
 +            layout_fn,
              renderer,
              i18n_fish,
              redraw,
-@@ -157,6 +185,19 @@ impl Text {
+@@ -157,6 +172,18 @@ impl Text {
              text
          };
  
-+        #[cfg(feature = "enable-plugin-radio")]
 +        if let Some(layout_fn) = self.layout_fn {
 +            return layout_fn(
 +                &text,
