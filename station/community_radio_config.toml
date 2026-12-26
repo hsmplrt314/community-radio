@@ -3,7 +3,7 @@ server = "127.0.0.1:6667"
 nickname = "melobot"
 username = "community-radio"
 channel = "#music"
-interaction_channels = []
+interaction_channels = ["#random"]
 
 [storage]
 database = "data/radio.sqlite3"
@@ -22,8 +22,8 @@ station_name = "Community Radio"
 # [native]
 # bind = "127.0.0.1:19080"
 # listen_url = "tor://hostname.onion:19080"
-# max_listeners = 8
-# max_connections = 16
+# max_listeners = 100
+# max_connections = 128
 
 [requests]
 queue_capacity = 100
@@ -33,7 +33,7 @@ prefetch_limit = 50
 [announcements]
 enabled = false
 channel = "#random"
-interval_seconds = 14400
+interval_seconds = 43200
 message = "Community radio is online. Use !listen to tune in."
 
 [media]

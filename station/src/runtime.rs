@@ -310,7 +310,18 @@ pub async fn run(config: Config) -> Result<(), Box<dyn std::error::Error>> {
 
                     match Command::parse(&message.body) {
                         Ok(None) | Err(CommandError::UnknownCommand) => continue,
-                        _ => {}
+                        _ if message.channel == channel => {}
+                        Ok(Some(
+                            Command::Now |
+                            Command::Listen |
+                            Command::ListenBrowser |
+                            Command::ListenMpv |
+                            Command::ListenFfplay |
+                            Command::ListenVlc |
+                            Command::ListenNative |
+                            Command::ListenHelp,
+                        )) if message.channel == "#random" => {}
+                        _ => continue,
                     }
 
                     let command = message.body.split_ascii_whitespace().next().unwrap_or_default();

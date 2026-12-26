@@ -12,7 +12,7 @@ The tables below show sample values. Required keys need explicit values. Unknown
 | `nickname` | `melobot` | Choose a unique nickname of 1–32 ASCII letters, digits, underscores or hyphens. |
 | `username` | `community-radio` | IRC username. Use one nonempty token. |
 | `channel` | `#music` | Home channel for requests and queue queries. DRK RADIO uses its own channel. |
-| `interaction_channels` | `[]` | Additional channels for listening instructions, status and voting. |
+| `channel` | `#random` | Must be joined when enabled. The sample configuration already includes this channel. |
 
 Quote channel names in TOML because an unquoted # begins a comment. Channels start with #, occupy 2–64 bytes and exclude commas, whitespace and control characters. The station rejects #dev and duplicate channels including the home channel, ignoring ASCII case. Use the configured spelling in IRC. Server, nickname and username cannot start with a colon or contain whitespace or controls.
 
@@ -45,8 +45,8 @@ Use the [broadcast example](../contrib/broadcast.toml.example) for the two table
 | --- | --- | --- | --- |
 | `bind` | `127.0.0.1:8000` | `127.0.0.1:19080` | Private loopback socket. Ports must be nonzero and different. |
 | `listen_url` | Omitted | `tor://YOUR_HOST.onion:19080` | Optional public address advertised by the bot. Use the actual HTTP onion root for the browser and a valid native onion endpoint with an explicit port for the app. |
-| `max_listeners` | 100 | 8 | Positive concurrent listener limit per transport. |
-| `max_connections` | 128 | 16 | Total connection limit per transport. Must exceed its listener limit. |
+| `max_listeners` | 100 | 100 | Positive concurrent listener limit per transport. |
+| `max_connections` | 128 | 128 | Total connection limit per transport. Must exceed its listener limit. |
 | `station_name` | `Community Radio` | Omit | Optional broadcast key for native station identity. Defaults to Community Radio. Supply nonblank text of at most 256 bytes without control characters. |
 
 Setting an advertised URL does not create a Tor service. The [Tor mapping](../contrib/tor/torrc.example) forwards public port 80 to local 8000 and public 19080 to local 19080. Change both the mapping and advertised addresses if you change ports. The native table requires P2P support. Use the documented station,p2p-tor build for this deployment.
@@ -67,10 +67,10 @@ All three values must be positive integers. Neither of the last two can exceed q
 | --- | --- | --- |
 | `enabled` | false | Keep disabled unless the target channel wants periodic messages. |
 | `channel` | `#random` | Must be joined when enabled. The default interaction list is empty. |
-| `interval_seconds` | 14400 | 60–86400 inclusive, checked even when disabled. |
+| `interval_seconds` | 43200 | 60–86400 inclusive, checked even when disabled. |
 | `message` | See sample | Nonblank text when enabled. Use `{now_playing}` for current track information. |
 
-The station schedules the first message after an interval. It sends nonblank lines individually. Validation budgets 300 characters of ASCII placeholder text per substitution. Keep lines short. Changing only enabled to true in the sample fails because #random is not joined.
+The station schedules the first message after an interval. It sends nonblank lines individually. Validation budgets 300 characters of ASCII placeholder text per substitution. Keep lines short.
 
 ## [media]
 

@@ -368,6 +368,7 @@ mod tests {
     fn rejects_unjoined_announcement_channel() {
         let mut config = Config::parse(DEFAULT_CONFIG).unwrap();
 
+        config.irc.interaction_channels.clear();
         config.announcements.enabled = true;
 
         assert!(config.validate().is_err());
